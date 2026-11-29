@@ -27,6 +27,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace fm::ui {
@@ -78,18 +80,129 @@ QStringList pathPieces(const QString &path)
     return pieces;
 }
 
-/// 탭 줄의 탭 막대 — 줄임 표시를 켜도 짧은 이름 탭이 스크롤 단추를 부르지 않게 한다.
-/// QTabBar는 최소 폭을 "앞 두 글자 + ..."로 재므로 ".oit"처럼 짧은 이름은 최소 폭이 원래 폭보다
-/// 넓어지고, 막대 폭을 원래 폭에 맞춘 패널에서는 그 차이만큼 넘쳐 스크롤 단추가 나온다.
+QColor mix(const QColor &a, const QColor &b, qreal t)
+{
+    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t), float(a.greenF() + (b.greenF() - a.greenF()) * t),
+                            float(a.blueF() + (b.blueF() - a.blueF()) * t));
+}
+
+/// 탭 줄의 탭 막대.
+/// - 줄임 표시를 켜도 짧은 이름 탭이 스크롤 단추를 부르지 않게 한다. QTabBar는 최소 폭을 "앞 두 글자 + ..."로
+///   재므로 ".oit"처럼 짧은 이름은 최소 폭이 원래 폭보다 넓어지고, 막대 폭을 원래 폭에 맞춘 패널에서는
+///   그 차이만큼 넘쳐 스크롤 단추가 나온다.
+/// - 탭마다 위치 종류 아이콘(Glyph)을 기억해 탭을 옮겨도 따라가고, 시안3에서만 탭 아이콘으로 보인다.
 class PanelTabBar final : public QTabBar
 {
 public:
-    using QTabBar::QTabBar;
+    explicit PanelTabBar(QWidget *parent)
+        : QTabBar(parent)
+    {
+        // 다른 연결(탭 순서를 읽는 쪽)보다 먼저 순서를 맞춘다.
+        connect(this, &QTabBar::tabMoved, this, [this](int from, int to) {
+            if (from >= 0 && from < m_glyphs.size() && to >= 0 && to < m_glyphs.size())
+                m_glyphs.move(from, to);
+        });
+    }
+
+    fm::style::Glyph glyph(int index) const
+    {
+        return index >= 0 && index < m_glyphs.size() ? m_glyphs.at(index) : fm::style::Glyph::None;
+    }
+
+    void setGlyph(int index, fm::style::Glyph glyph)
+    {
+        // 탭 아이콘을 넣으면 막대를 다시 배치하므로 바뀔 때만
+        if (index < 0 || index >= m_glyphs.size() || m_glyphs.at(index) == glyph)
+            return;
+        m_glyphs[index] = glyph;
+        applyGlyph(index);
+    }
+
+    /// 디자인이 바뀌면 아이콘을 보이거나 숨긴다(색은 아이콘이 그릴 때 테마에서 읽는다).
+    void refreshGlyphs()
+    {
+        const bool shown = showsGlyphs();
+        if (shown == m_glyphsShown)
+            return;
+        m_glyphsShown = shown;
+        for (int i = 0; i < m_glyphs.size(); ++i)
+            applyGlyph(i);
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        // 스크롤 단추를 켜면 Qt는 탭과 상관없이 "스크롤 단추 폭 × 2 + 75"(시안3 139 px)를 최소 폭으로 준다.
+        // 탭 폭 합이 그보다 짧으면 막대가 남는 폭을 빈 칸으로 품어 새 탭 단추가 탭에서 떨어지므로
+        // 최소 폭이 탭 폭 합(sizeHint)을 넘지 않게 한다. 탭이 넘칠 때는 그대로라 스크롤 단추가 나온다.
+        const QSize scroll = QTabBar::minimumSizeHint();
+        return QSize(std::min(scroll.width(), sizeHint().width()), scroll.height());
+    }
 
 protected:
     QSize minimumTabSizeHint(int index) const override
     {
         return QTabBar::minimumTabSizeHint(index).boundedTo(tabSizeHint(index));
+    }
+
+    void tabInserted(int index) override
+    {
+        m_glyphs.insert(std::clamp(index, 0, int(m_glyphs.size())), fm::style::Glyph::None);
+        QTabBar::tabInserted(index);
+    }
+
+    void tabRemoved(int index) override
+    {
+        if (index >= 0 && index < m_glyphs.size())
+            m_glyphs.removeAt(index);
+        QTabBar::tabRemoved(index);
+    }
+
+private:
+    bool showsGlyphs() const { return fm::style::themeColorsFor(this).isPaperFluent(); }
+
+    void applyGlyph(int index)
+    {
+        const fm::style::Glyph g = m_glyphs.at(index);
+        setTabIcon(index, m_glyphsShown && g != fm::style::Glyph::None ? fm::style::tabGlyphIcon(g, this) : QIcon());
+    }
+
+    QList<fm::style::Glyph> m_glyphs;
+    bool m_glyphsShown = false;
+};
+
+/// 새 탭 단추 — 시안3은 탭과 같은 모양(위 모서리 4, 아래는 탭 줄 밑선까지)으로 마우스 올림 때만 채운다.
+class NewTabButton final : public QToolButton
+{
+public:
+    using QToolButton::QToolButton;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
+        if (!tc.isPaperFluent()) {
+            QToolButton::paintEvent(event);
+            return;
+        }
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const bool enabled = isEnabled();
+        const bool hot = enabled && (isDown() || underMouse());
+        if (hot) {
+            constexpr qreal radius = 4.0;
+            const QRectF r(rect());  // 실수 사각형 — right · bottom이 폭 · 높이
+            QPainterPath path;
+            path.moveTo(r.left(), r.bottom());
+            path.lineTo(r.left(), r.top() + radius);
+            path.arcTo(QRectF(r.left(), r.top(), 2 * radius, 2 * radius), 180, -90);
+            path.lineTo(r.right() - radius, r.top());
+            path.arcTo(QRectF(r.right() - 2 * radius, r.top(), 2 * radius, 2 * radius), 90, -90);
+            path.lineTo(r.right(), r.bottom());
+            path.closeSubpath();
+            p.fillPath(path, mix(tc[Token::Win], tc[Token::Fg], isDown() ? 0.14 : 0.10));
+        }
+        const QRectF glyph((width() - 12) / 2, (height() - 12) / 2, 12, 12);
+        fm::style::paintGlyph(&p, fm::style::Glyph::PlusSmall, glyph, hot ? tc[Token::Fg] : tc[Token::Fg3]);
     }
 };
 
@@ -101,8 +214,9 @@ PanelTabStrip::PanelTabStrip(QWidget *parent)
     : QWidget(parent)
     , m_layout(new QHBoxLayout(this))
     , m_tabs(new PanelTabBar(this))
-    , m_add(new QToolButton(this))
+    , m_add(new NewTabButton(this))
 {
+    m_tabs->setProperty(fm::style::props::kPanelTabs, true);  // 시안3: 비활성 탭도 채운 탭
     m_tabs->setDocumentMode(true);
     m_tabs->setDrawBase(false);
     m_tabs->setExpanding(false);
@@ -147,17 +261,30 @@ void PanelTabStrip::applyMetrics()
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
     const bool wc = tc.isWatercolor();
-    // 시안1: 좌우 8 · 탭과 새 탭 사이 2 · 새 탭 28 × 28 투명 / 시안2: 좌우 4 · 새 탭 21 × 21 입체, 바깥 여백 0 0 2 6
+    const bool paper = tc.isPaperFluent();
+    // 시안1: 좌우 8 · 탭과 새 탭 사이 4 · 새 탭 28 × 28 투명 / 시안2: 좌우 4 · 새 탭 21 × 21 입체, 바깥 여백 0 0 2 6
+    // 시안3: 좌우 8 · 탭이 오른쪽 틈 2를 품어 줄 간격 2(보이는 간격 4) · 새 탭 28 × 27 탭 모양(비활성 탭 높이)
     m_layout->setContentsMargins(wc ? 4 : 8, 0, wc ? 4 : 8, 0);
-    m_layout->setSpacing(wc ? 6 : 2);
+    m_layout->setSpacing(wc ? 6 : paper ? 2 : 4);
     m_add->setAutoRaise(!wc);
-    m_add->setFixedSize(wc ? QSize(21, 21) : QSize(28, 28));
+    m_add->setFixedSize(wc ? QSize(21, 21) : paper ? QSize(28, 27) : QSize(28, 28));
     m_add->setIcon(fm::style::glyphIcon(fm::style::Glyph::PlusSmall, wc ? tc[Token::Fg] : tc[Token::Fg3], 12));
     m_add->setIconSize(QSize(12, 12));
     m_addBox->setContentsMargins(0, 0, 0, wc ? 2 : 0);  // 시안2의 새 탭 단추는 밑선에서 2 px 떨어진다
+    static_cast<PanelTabBar *>(m_tabs)->refreshGlyphs();
     setFixedHeight(sizeHint().height());
     updateGeometry();
     update();
+}
+
+void PanelTabStrip::setTabGlyph(int index, fm::style::Glyph glyph)
+{
+    static_cast<PanelTabBar *>(m_tabs)->setGlyph(index, glyph);
+}
+
+fm::style::Glyph PanelTabStrip::tabGlyph(int index) const
+{
+    return static_cast<const PanelTabBar *>(m_tabs)->glyph(index);
 }
 
 QSize PanelTabStrip::sizeHint() const

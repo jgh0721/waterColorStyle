@@ -97,8 +97,9 @@ add_test(NAME tst_layouts COMMAND tst_layouts)
 set_tests_properties(tst_layouts PROPERTIES ENVIRONMENT "${_testEnv}")
 
 # Qt 표준 위젯 스타일(두 디자인) — 틀 없는 입력 · 읽기 전용 · 납작한 단추 · 도구 단추 메뉴 · 그룹 상자 제목 · 콤보 구분선
+# · 시안3 보통 단추 · 글자 도구 단추 높이 · 패널 탭 줄(새 탭 단추 위치 · 채운 비활성 탭 · 위치 종류 아이콘)
 qt_add_executable(tst_style tst_style.cpp)
-target_link_libraries(tst_style PRIVATE Fm::style Qt6::Test)
+target_link_libraries(tst_style PRIVATE Fm::style Fm::widgets Qt6::Test)
 fm_set_compile_options(tst_style)
 add_test(NAME tst_style COMMAND tst_style)
 set_tests_properties(tst_style PROPERTIES ENVIRONMENT "${_testEnv}")

@@ -35,6 +35,7 @@ inline constexpr char kDockButtonFlat[] = "fmDockButtonFlat";  // bool — 탭 �
 inline constexpr char kDockExtraButtons[] = "fmDockExtraButtons";  // int — 사용자 제목 줄이 닫기 · 떼어 내기 밖에 둔 단추 수
 inline constexpr char kOwnPanel[] = "fmOwnPanel";          // bool — 위젯이 바탕 · 틀을 직접 그린다(그림자 있는 메뉴) — PE_PanelMenu · PE_FrameMenu를 건너뜀
 inline constexpr char kMenuItemHeight[] = "fmMenuItemHeight"; // int — 메뉴 항목 높이(0 = 디자인 값, fm::ui::Menu::setItemHeight)
+inline constexpr char kPanelTabs[] = "fmPanelTabs";        // bool — 파일 패널 탭 막대(시안3: 비활성 탭도 채운 탭 · 탭 사이 2 · 위치 종류 아이콘)
 } // namespace props
 
 /// Link: 바탕 · 테두리 없는 글자 단추(강조 글자색) — 진행 창 '간단히 보기'.

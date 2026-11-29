@@ -116,6 +116,12 @@ constexpr int kPaperButtonHeightSmallDialog = 26;
 constexpr int kPaperInputHeight = 28;
 constexpr int kPaperInputHeightDialog = 30;
 constexpr int kPaperTabHeight = 30;
+// 시안3 파일 패널 탭(fmPanelTabs): 비활성 탭은 선택 탭보다 3 px 낮은 채운 탭, 탭 사이 2,
+// 위치 종류 아이콘은 왼쪽 12 · 아이콘 16 · 간격 6 뒤에 글자.
+constexpr int kPanelTabGap = 2;
+constexpr int kPanelTabDrop = 3;
+constexpr int kPanelTabIconX = 12;
+constexpr int kPanelTabIconGap = 6;
 constexpr int kPaperHeaderHeight = 24;
 constexpr int kPaperItemMinHeight = 22;
 constexpr int kPaperMenuBarItemHeight = 26;
@@ -468,8 +474,8 @@ void drawSwitch(QPainter *p, const QRect &rect, QStyle::State s, const ThemeColo
     p->restore();
 }
 
-/// 시안3 단추: 1 px 테두리 + 세로 워시(위 --btn-hi → 아래 --btn-lo) + 아래 1 px 그림자. 기본 · 위험은 채움 워시.
-/// 누름은 워시 없이 아래 색으로 납작하게(그림자 없음), 켠 토글은 연한 강조 바탕.
+/// 시안3 단추: 1 px 테두리 + 아래 1 px 그림자. 보통 단추는 입력칸과 같은 틀의 단색(창 + 글자색 4 %),
+/// 기본 · 위험은 채움 워시. 누름은 그림자 없이 납작하게(보통 단추는 입력칸 바탕), 켠 토글은 연한 강조 바탕.
 void drawPaperButton(QPainter *p, const QRectF &rect, QStyle::State s, ButtonRole role, const ThemeColors &tc)
 {
     const PaperFluentChrome x = paperFluentChrome(tc);
@@ -477,8 +483,11 @@ void drawPaperButton(QPainter *p, const QRectF &rect, QStyle::State s, ButtonRol
     const bool hover = s & QStyle::State_MouseOver;
     const bool pressed = s & QStyle::State_Sunken;
     const bool on = s & QStyle::State_On;
-    QColor top = x.buttonHi;
-    QColor bottom = x.buttonLo;
+    // 보통 단추(A′): 밝은 워시가 입력칸 옆에서 튀어나와 보이므로 창 바탕에서 4 %만 띄운 단색으로 —
+    // 마우스 올림 8 % + 테두리 --fg3, 누름은 입력칸 바탕. 그림자는 기본 단추와 같이 남겨 누를 수 있게 보인다.
+    const bool quiet = enabled && !on && role != ButtonRole::Primary && role != ButtonRole::Danger;
+    QColor top = quiet ? mix(tc[T::Win], tc[T::Fg], 0.04) : x.buttonHi;
+    QColor bottom = quiet ? top : x.buttonLo;
     QColor border = tc[T::BtnLine];
     qreal hoverAmount = 0.04;
     qreal pressAmount = 0.09;
@@ -504,9 +513,12 @@ void drawPaperButton(QPainter *p, const QRectF &rect, QStyle::State s, ButtonRol
             top = bottom = mix(tc[T::Btn], tc[T::Win], 0.5);
         border = mix(tc[T::BtnLine], tc[T::Win], 0.4);
     } else if (pressed) {
-        top = bottom = mix(bottom, tc[T::Fg], pressAmount);
+        top = bottom = quiet ? tc[T::Field] : mix(bottom, tc[T::Fg], pressAmount);
     } else {
-        if (hover) {
+        if (hover && quiet) {
+            top = bottom = mix(tc[T::Win], tc[T::Fg], 0.08);
+            border = tc[T::Fg3];
+        } else if (hover) {
             top = mix(top, tc[T::Fg], hoverAmount);
             bottom = mix(bottom, tc[T::Fg], hoverAmount);
         }
@@ -541,6 +553,12 @@ QColor itemSelectionColor(const QStyleOption *opt, const QWidget *w, const Theme
     if (softSelection(w, tc))
         return active ? tc[T::AccentSoft] : tc[T::SelIn];
     return active ? tc[T::Sel] : tc[T::SelIn];
+}
+
+/// 시안3 파일 패널 탭 막대(fmPanelTabs) — 위쪽 가로 탭만.
+bool paperPanelTabs(const QStyleOptionTab *tab, const QWidget *w, const ThemeColors &tc)
+{
+    return tc.isPaperFluent() && tabSide(tab->shape) == TabSide::North && boolProp(w, props::kPanelTabs);
 }
 
 /// 패널 활성 속성(fmPaneActive)이 위쪽 어디에도 없으면 일반 탭 위젯 — 선택 탭 밑줄을 늘 강조색으로.
@@ -968,6 +986,34 @@ void FmStyle::drawTabShape(const QStyleOption *option, QPainter *p, const QWidge
     p->save();
     p->setTransform(tabTransform(side, tab->rect), true);
     p->setRenderHint(QPainter::Antialiasing, true);
+    if (paperPanelTabs(tab, w, tc)) {
+        // 시안3 파일 패널 탭: 밑줄 탭만으로는 비활성 탭이 아래 줄의 라벨과 구별되지 않아 탭 모양을 준다.
+        // 비활성 = 창 바탕 + 글자색 6 %(마우스 올림 10 %)의 채운 탭, 선택 탭보다 3 px 낮다.
+        // 선택 = 목록 바탕 + 위 · 좌 · 우 1 px --line + 아래 2 px 밑줄. 오른쪽 2 px은 탭 사이 틈.
+        const QSizeF size = tabLocalSize(side, tab->rect);
+        const QRectF body(0, 0, size.width() - kPanelTabGap, size.height());
+        if (selected) {
+            p->fillPath(topRoundedPath(body, kPaperSmallRadius), tc[T::Surface]);
+            const QRectF edge = body.adjusted(0.5, 0.5, -0.5, 0);
+            QPainterPath outline;
+            outline.moveTo(edge.left(), edge.bottom());
+            outline.lineTo(edge.left(), edge.top() + kPaperSmallRadius);
+            outline.arcTo(QRectF(edge.left(), edge.top(), 2 * kPaperSmallRadius, 2 * kPaperSmallRadius), 180, -90);
+            outline.lineTo(edge.right() - kPaperSmallRadius, edge.top());
+            outline.arcTo(QRectF(edge.right() - 2 * kPaperSmallRadius, edge.top(), 2 * kPaperSmallRadius,
+                                 2 * kPaperSmallRadius), 90, -90);
+            outline.lineTo(edge.right(), edge.bottom());
+            p->strokePath(outline, QPen(tc[T::Line], 1.0));
+            const bool lit = paneActiveProperty(w) || !hasPaneProperty(w);
+            p->fillRect(QRectF(body.left(), body.bottom() - 2.0, body.width(), 2.0), lit ? tc[T::Accent] : tc[T::BtnLine]);
+        } else {
+            const bool hot = hover && (tab->state & State_Enabled);
+            p->fillPath(topRoundedPath(body.adjusted(0, kPanelTabDrop, 0, 0), kPaperSmallRadius),
+                        mix(tc[T::Win], tc[T::Fg], hot ? 0.10 : 0.06));
+        }
+        p->restore();
+        return;
+    }
     if (tc.isPaperFluent()) {
         // 시안3 밑줄 탭: 선택 = 목록 바탕(위 모서리 4) + 아래 2 px 밑줄(비활성 패널은 테두리 색), 마우스 올림 = 옅은 겹침
         if (selected) {
@@ -2005,6 +2051,39 @@ void FmStyle::drawControl(ControlElement element, const QStyleOption *option, QP
     case CE_TabBarTabLabel:
         if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
             const bool selected = tab->state & State_Selected;
+            if (paperPanelTabs(tab, w, tc)) {
+                // 시안3 파일 패널 탭: 글자는 탭 몸(낮춘 비활성 탭 · 오른쪽 틈 제외) 가운데. 아이콘이 있으면
+                // 왼쪽 12에 아이콘, 6 띄워 글자 — 폭은 Qt 계산(아이콘 + 4 + 좌우 14 × 2)과 같다.
+                const bool enabled = tab->state & State_Enabled;
+                const bool hot = !selected && enabled && (tab->state & State_MouseOver);
+                const QRect body = tab->rect.adjusted(0, selected ? 0 : kPanelTabDrop, -kPanelTabGap, 0);
+                QRect textRect = body;
+                int align = Qt::AlignCenter;
+                if (!tab->icon.isNull()) {
+                    const QSize iconSize = tab->iconSize.isValid() ? tab->iconSize : QSize(16, 16);
+                    const QRect iconRect(body.left() + kPanelTabIconX, body.top() + (body.height() - iconSize.height()) / 2,
+                                         iconSize.width(), iconSize.height());
+                    tab->icon.paint(p, visualRect(tab->direction, tab->rect, iconRect), Qt::AlignCenter,
+                                    enabled ? QIcon::Normal : QIcon::Disabled, selected ? QIcon::On : QIcon::Off);
+                    textRect.setLeft(iconRect.right() + 1 + kPanelTabIconGap);
+                    align = Qt::AlignLeft | Qt::AlignVCenter;
+                }
+                p->save();
+                if (selected) {
+                    QFont f = p->font();
+                    f.setWeight(QFont::DemiBold);
+                    p->setFont(f);
+                }
+                int flags = visualAlignment(tab->direction, Qt::Alignment(align)) | Qt::TextShowMnemonic;
+                if (!proxy()->styleHint(SH_UnderlineShortcut, tab, w))
+                    flags |= Qt::TextHideMnemonic;
+                p->setPen(!enabled ? tc[T::Fg3] : (selected || hot) ? tc[T::Fg] : tc[T::Fg2]);
+                const QRect visualText = visualRect(tab->direction, tab->rect, textRect);
+                p->drawText(visualText, flags,
+                            p->fontMetrics().elidedText(tab->text, Qt::ElideRight, visualText.width(), Qt::TextShowMnemonic));
+                p->restore();
+                return;
+            }
             QStyleOptionTab copy = *tab;
             const QColor fg = !(tab->state & State_Enabled) ? tc[T::Fg3] : selected ? tc[T::Fg] : tc[T::Fg2];
             copy.palette.setColor(QPalette::WindowText, fg);
@@ -2155,7 +2234,7 @@ void FmStyle::drawComplexControl(ComplexControl control, const QStyleOptionCompl
         if (const auto *cb = qstyleoption_cast<const QStyleOptionComboBox *>(option)) {
             QStyle::State s = cb->state;
             if (cb->frame && tc.isPaperFluent() && !cb->editable && !isCellEditor(w)) {
-                // 시안3: 고르기만 하는 콤보는 단추와 같은 세로 워시, 펼침 · 포커스는 아래 2 px 강조선
+                // 시안3: 고르기만 하는 콤보는 보통 단추와 같은 틀, 펼침 · 포커스는 아래 2 px 강조선
                 drawPaperButton(p, crisp(cb->rect), s & ~State_On, ButtonRole::Normal, tc);
                 const bool invalid = isInvalid(w);
                 if ((s & State_Enabled) && (invalid || (s & (State_On | State_HasFocus)))) {
@@ -2671,7 +2750,12 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
             return QSize(cs.width() + 2 * segmentPadX(w) + 4, segmentHeight(w));
         const int dropDown = toolButtonHasDropDown(option) ? kToolDropDown - 2 : 0;
         const int side = paper() ? kPaperButtonHeight : kButtonHeight;
-        return QSize(std::max(side, cs.width() + 16) + dropDown, std::max(side, cs.height() + 16));
+        // 시안3 글자 도구 단추는 누름 단추와 같은 높이(글자 + 8, 최소 28) — 위아래 16이면 32가 되어
+        // 입력칸(28) 옆에서 2 px씩 넘친다. 같은 줄의 누름 단추와는 글꼴을 키워도 높이가 같다.
+        const auto *tb = qstyleoption_cast<const QStyleOptionToolButton *>(option);
+        const bool hasText = tb && tb->toolButtonStyle != Qt::ToolButtonIconOnly && !tb->text.isEmpty();
+        const int padY = paper() && hasText ? 8 : 16;
+        return QSize(std::max(side, cs.width() + 16) + dropDown, std::max(side, cs.height() + padY));
     }
 
     case CT_LineEdit:
@@ -2710,7 +2794,8 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
             const int height = paper() ? kPaperTabHeight : kTabHeight;
             if (isVerticalTab(tabSide(tab->shape)))
                 return QSize(height, cs.height() + 6);
-            return QSize(cs.width() + 6, height);
+            // 시안3 파일 패널 탭은 오른쪽에 탭 사이 틈 2를 품는다(마지막 탭 뒤 틈 + 줄 간격 2 = 새 탭 단추까지 4).
+            return QSize(cs.width() + 6 + (paperPanelTabs(tab, w, colors(w)) ? kPanelTabGap : 0), height);
         }
         break;
     case CT_HeaderSection: {

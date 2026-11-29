@@ -2,9 +2,11 @@
 // 도구 단추 메뉴(분할 칸 폭 · 드롭다운 꺾쇠 자리 · 누름 단추 폭은 그대로), 그룹 상자 제목 정렬 · 납작, 콤보 펼친 목록.
 
 #include <fmstyle/FmStyle.h>
+#include <fmstyle/Glyphs.h>
 #include <fmstyle/PaperFluentStyle.h>
 #include <fmstyle/StyleProps.h>
 #include <fmstyle/ThemeManager.h>
+#include <fmwidgets/PanelTabStrip.h>
 
 #include <QApplication>
 #include <QComboBox>
@@ -15,6 +17,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSpinBox>
 #include <QStyleFactory>
 #include <QStyleOption>
@@ -61,6 +64,28 @@ QImage shot(QWidget *w)
 int colorDistance(const QColor &a, const QColor &b)
 {
     return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
+}
+
+QColor blend(const QColor &a, const QColor &b, qreal t)
+{
+    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t), float(a.greenF() + (b.greenF() - a.greenF()) * t),
+                            float(a.blueF() + (b.blueF() - a.blueF()) * t));
+}
+
+/// 아이콘에서 가장 진한(불투명한) 점의 색.
+QColor inkOf(const QIcon &icon, QIcon::Mode mode, QIcon::State state)
+{
+    const QImage image = icon.pixmap(QSize(16, 16), 1.0, mode, state).toImage().convertToFormat(QImage::Format_ARGB32);
+    QColor ink;
+    int alpha = 0;
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x)
+            if (const QColor c = image.pixelColor(x, y); c.alpha() > alpha) {
+                alpha = c.alpha();
+                ink = c;
+            }
+    ink.setAlpha(255);
+    return ink;
 }
 
 } // namespace
@@ -275,11 +300,233 @@ private Q_SLOTS:
         item.initFrom(table);
         QCOMPARE(style->sizeFromContents(QStyle::CT_ItemViewItem, &item, QSize(10, 10), table).height(), 22);
 
-        // 단추는 세로 워시 — 위쪽이 아래쪽보다 밝다(라이트)
+        // 보통 단추는 입력칸과 같은 틀의 단색(A′) — 위아래가 같은 색, 기본 단추는 세로 워시(위가 밝다, 라이트)
+        auto *primary = host.add(new QPushButton(u"확인"_s));
+        fs::setButtonRole(primary, fs::ButtonRole::Primary);
+        primary->show();
+        QTest::qWait(20);
         const QImage image = shot(button);
         const QColor top = image.pixelColor(button->width() / 2, 3);
         const QColor bottom = image.pixelColor(button->width() / 2, button->height() - 4);
-        QVERIFY2(top.lightness() > bottom.lightness(), "단추 워시는 위가 밝다");
+        QVERIFY2(colorDistance(top, bottom) <= 3, "보통 단추는 단색");
+        const QImage primaryImage = shot(primary);
+        QVERIFY2(primaryImage.pixelColor(primary->width() / 2, 3).lightness()
+                     > primaryImage.pixelColor(primary->width() / 2, primary->height() - 4).lightness(),
+                 "기본 단추 워시는 위가 밝다");
+    }
+
+    void paperQuietButton()
+    {
+        // 시안3 보통 단추(A′): 창 + 글자색 4 % 단색 · 테두리 --btn-line · 아래 1 px 그림자.
+        // 마우스 올림 8 % + 테두리 --fg3, 누름은 입력칸 바탕에 그림자 없음.
+        auto &tm = fs::ThemeManager::instance();
+        tm.setDesign(fs::Design::PaperFluent);
+        const auto restore = qScopeGuard([&] { tm.setScheme(fs::ThemeManager::Scheme::Light); });
+        for (const auto scheme : {fs::ThemeManager::Scheme::Light, fs::ThemeManager::Scheme::Dark}) {
+            tm.setScheme(scheme);
+            const fs::ThemeColors &tc = tm.colors();
+            QPushButton button(u"복사"_s);
+            button.ensurePolished();
+            const auto paint = [&](QStyle::State state) {
+                QStyleOptionButton opt;
+                opt.initFrom(&button);
+                opt.rect = QRect(0, 0, 80, 28);
+                opt.state = state;
+                QImage image(80, 28, QImage::Format_ARGB32_Premultiplied);
+                image.fill(tc[fs::Token::Win]);
+                QPainter p(&image);
+                button.style()->drawControl(QStyle::CE_PushButtonBevel, &opt, &p, &button);
+                p.end();
+                return image;
+            };
+            const QImage normal = paint(QStyle::State_Enabled);
+            const QImage hover = paint(QStyle::State_Enabled | QStyle::State_MouseOver);
+            const QImage pressed = paint(QStyle::State_Enabled | QStyle::State_Sunken);
+            const QString name = scheme == fs::ThemeManager::Scheme::Dark ? u"다크"_s : u"라이트"_s;
+            const auto near = [&](const QColor &actual, const QColor &expected, const char *what) {
+                QVERIFY2(colorDistance(actual, expected) <= 6,
+                         qPrintable(u"%1 %2: %3 ≠ %4"_s.arg(name, QString::fromUtf8(what), actual.name(), expected.name())));
+            };
+            near(normal.pixelColor(40, 13), blend(tc[fs::Token::Win], tc[fs::Token::Fg], 0.04), "바탕");
+            near(normal.pixelColor(0, 13), tc[fs::Token::BtnLine], "테두리");
+            near(hover.pixelColor(40, 13), blend(tc[fs::Token::Win], tc[fs::Token::Fg], 0.08), "마우스 올림 바탕");
+            near(hover.pixelColor(0, 13), tc[fs::Token::Fg3], "마우스 올림 테두리");
+            near(pressed.pixelColor(40, 13), tc[fs::Token::Field], "누름 바탕");
+            // 아래 1 px: 보통 · 마우스 올림은 그림자(창 바탕보다 어둡다), 누름은 창 바탕 그대로
+            QVERIFY2(normal.pixelColor(40, 27).lightness() < tc[fs::Token::Win].lightness(), qPrintable(name));
+            QVERIFY2(hover.pixelColor(40, 27).lightness() < tc[fs::Token::Win].lightness(), qPrintable(name));
+            near(pressed.pixelColor(40, 27), tc[fs::Token::Win], "누름 아래");
+        }
+    }
+
+    void paperTextToolButtonHeight()
+    {
+        // 시안3 글자 도구 단추는 누름 단추 · 입력칸과 같은 28 — 글꼴을 키워도 누름 단추와 같은 높이.
+        // 아이콘만 있는 도구 단추는 32 그대로.
+        fs::ThemeManager::instance().setDesign(fs::Design::PaperFluent);
+        Host host;
+        auto *push = host.add(new QPushButton(u"파일 작업 0 · 응답 필요 0"_s));
+        QMenu menu;
+        menu.addAction(u"환경 설정"_s);
+        auto *tool = host.add(new QToolButton);
+        tool->setText(u"설정"_s);
+        tool->setMenu(&menu);
+        tool->setPopupMode(QToolButton::InstantPopup);
+        auto *iconOnly = host.add(new QToolButton);
+        QPixmap pixmap(16, 16);
+        pixmap.fill(Qt::magenta);
+        iconOnly->setIcon(QIcon(pixmap));
+        auto *edit = host.add(new QLineEdit);
+        host.show();
+        QCOMPARE(edit->sizeHint().height(), 28);
+        QCOMPARE(push->sizeHint().height(), 28);
+        QCOMPARE(tool->sizeHint().height(), 28);
+        QCOMPARE(iconOnly->sizeHint().height(), 32);
+        QFont big = host.window.font();
+        big.setPointSize(20);
+        host.window.setFont(big);
+        QTest::qWait(20);
+        QVERIFY(push->sizeHint().height() > 28);
+        QCOMPARE(tool->sizeHint().height(), push->sizeHint().height());
+    }
+
+    void panelTabNewTabButton_data() { addDesigns(); }
+    void panelTabNewTabButton()
+    {
+        // 새 탭 단추는 탭 수와 상관없이 마지막 탭 바로 뒤 — 스크롤 단추를 켠 QTabBar의 최소 폭(단추 × 2 + 75)이
+        // 탭 폭 합보다 넓어도 빈 칸이 생기지 않는다. 보이는 간격: 시안1 · 3 4, 시안2 6.
+        // 탭이 넘치면 새 탭 단추는 줄 오른쪽 끝에 머물고 스크롤 단추가 나온다.
+        QFETCH(int, design);
+        fs::ThemeManager::instance().setDesign(fs::Design(design));
+        const bool wc = design == int(fs::Design::Watercolor);
+        const bool paper = design == int(fs::Design::PaperFluent);
+        QWidget window;
+        auto *layout = new QVBoxLayout(&window);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto *strip = new fm::ui::PanelTabStrip;
+        layout->addWidget(strip);
+        layout->addStretch(1);
+        window.resize(480, 120);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTabBar *bar = strip->tabBar();
+        QToolButton *add = strip->newTabButton();
+        const QStringList names{u"Comics"_s, u"D:\\"_s, u"Downloads"_s, u"프로젝트"_s, u"사진"_s, u"Backup"_s};
+        for (int count = 1; count <= 3; ++count) {
+            bar->addTab(names.at(count - 1));
+            QTest::qWait(20);
+            const QRect last = bar->tabRect(count - 1).translated(bar->geometry().topLeft());
+            const int shapeRight = last.right() + 1 - (paper ? 2 : 0);  // 시안3 탭은 오른쪽 틈 2를 품는다
+            QVERIFY2(add->geometry().left() - shapeRight == (wc ? 6 : 4),
+                     qPrintable(u"탭 %1개: 탭 끝 %2 · 새 탭 %3"_s.arg(count).arg(shapeRight).arg(add->geometry().left())));
+            QCOMPARE(bar->width(), bar->sizeHint().width());
+        }
+        window.resize(300, 120);
+        for (int i = 3; i < names.size(); ++i)
+            bar->addTab(names.at(i));
+        QTest::qWait(30);
+        QVERIFY(bar->sizeHint().width() > bar->width());
+        QCOMPARE(add->geometry().right(), strip->width() - (wc ? 4 : 8) - 1);
+        bool scrollShown = false;
+        for (const QToolButton *b : bar->findChildren<QToolButton *>())
+            scrollShown = scrollShown || b->isVisible();
+        QVERIFY2(scrollShown, "탭이 넘치면 스크롤 단추가 보인다");
+    }
+
+    void panelTabPaperShape()
+    {
+        // 시안3 파일 패널 탭: 비활성 탭은 창 + 글자색 6 %로 채우고 선택 탭보다 3 px 낮다. 탭 사이 2 px은 창 바탕.
+        auto &tm = fs::ThemeManager::instance();
+        tm.setDesign(fs::Design::PaperFluent);
+        const fs::ThemeColors &tc = tm.colors();
+        QWidget window;
+        auto *layout = new QVBoxLayout(&window);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto *strip = new fm::ui::PanelTabStrip;
+        layout->addWidget(strip);
+        layout->addStretch(1);
+        QTabBar *bar = strip->tabBar();
+        bar->addTab(u"Comics"_s);
+        bar->addTab(u"D:\\"_s);
+        bar->setCurrentIndex(1);
+        window.resize(480, 120);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        // 탭 모양은 상태를 정해 직접 그린다(화면 없는 실행에서는 마우스 올림 탭을 고를 수 없다)
+        const auto paint = [&](QStyle::State state) {
+            QStyleOptionTab opt;
+            opt.initFrom(bar);
+            opt.shape = bar->shape();
+            opt.rect = QRect(0, 0, 80, 30);
+            opt.state = state;
+            QImage image(80, 30, QImage::Format_ARGB32_Premultiplied);
+            image.fill(tc[fs::Token::Win]);
+            QPainter p(&image);
+            bar->style()->drawControl(QStyle::CE_TabBarTabShape, &opt, &p, bar);
+            p.end();
+            return image;
+        };
+        const QImage inactive = paint(QStyle::State_Enabled);
+        const QImage hover = paint(QStyle::State_Enabled | QStyle::State_MouseOver);
+        const QImage selected = paint(QStyle::State_Enabled | QStyle::State_Selected);
+        const QColor win = tc[fs::Token::Win];
+        const auto near = [](const QColor &actual, const QColor &expected, const char *what) {
+            QVERIFY2(colorDistance(actual, expected) <= 6,
+                     qPrintable(u"%1: %2 ≠ %3"_s.arg(QString::fromUtf8(what), actual.name(), expected.name())));
+        };
+        near(inactive.pixelColor(20, 20), blend(win, tc[fs::Token::Fg], 0.06), "비활성 탭 바탕");
+        near(inactive.pixelColor(20, 4), blend(win, tc[fs::Token::Fg], 0.06), "비활성 탭 윗부분(3 px 아래)");
+        near(inactive.pixelColor(20, 1), win, "낮춘 3 px 위는 창 바탕");
+        near(inactive.pixelColor(79, 20), win, "탭 사이 틈");
+        near(hover.pixelColor(20, 20), blend(win, tc[fs::Token::Fg], 0.10), "마우스 올림 비활성 탭");
+        near(selected.pixelColor(40, 10), tc[fs::Token::Surface], "선택 탭 바탕");
+        near(selected.pixelColor(0, 15), tc[fs::Token::Line], "선택 탭 왼쪽 선");
+        near(selected.pixelColor(77, 15), tc[fs::Token::Line], "선택 탭 오른쪽 선(틈 앞)");
+        near(selected.pixelColor(40, 0), tc[fs::Token::Line], "선택 탭 위 선");
+        near(selected.pixelColor(79, 15), win, "선택 탭 뒤 틈");
+        // 새 탭 단추는 비활성 탭 높이(27)로 밑선에 붙는다
+        QCOMPARE(strip->newTabButton()->height(), 27);
+        QCOMPARE(strip->newTabButton()->geometry().bottom(), strip->height() - 1);
+        // 실제 탭 막대에서도 비활성 탭은 위 3 px이 비어 있다
+        QTest::qWait(20);
+        const QImage image = shot(strip);
+        const QRect first = bar->tabRect(0).translated(bar->geometry().topLeft());
+        near(image.pixelColor(first.left() + 6, first.top() + 1), win, "실제 비활성 탭 위 3 px");
+        QVERIFY2(colorDistance(image.pixelColor(first.left() + 6, first.bottom() - 6), win) >= 10, "실제 비활성 탭은 채워진다");
+    }
+
+    void panelTabGlyphs()
+    {
+        // 위치 종류 아이콘: 탭을 옮기거나 지워도 따라가고, 시안3에서만 탭 아이콘으로 보인다.
+        // 색은 그릴 때 테마에서 — 비활성 Fg3 · 선택 Fg2 · 채운 폴더 --folder.
+        auto &tm = fs::ThemeManager::instance();
+        tm.setDesign(fs::Design::PaperFluent);
+        fm::ui::PanelTabStrip strip;
+        QTabBar *bar = strip.tabBar();
+        bar->addTab(u"Comics"_s);
+        bar->addTab(u"D:\\"_s);
+        strip.setTabGlyph(0, fs::Glyph::Network);
+        strip.setTabGlyph(1, fs::Glyph::Drive);
+        QVERIFY(!bar->tabIcon(0).isNull());
+        bar->moveTab(0, 1);
+        QCOMPARE(strip.tabGlyph(0), fs::Glyph::Drive);
+        QCOMPARE(strip.tabGlyph(1), fs::Glyph::Network);
+        bar->insertTab(0, u"Downloads"_s);
+        QCOMPARE(strip.tabGlyph(0), fs::Glyph::None);
+        QVERIFY(bar->tabIcon(0).isNull());
+        bar->removeTab(1);
+        QCOMPARE(strip.tabGlyph(1), fs::Glyph::Network);
+        tm.setDesign(fs::Design::Watercolor);
+        QVERIFY2(bar->tabIcon(1).isNull(), "시안2는 글자만");
+        tm.setDesign(fs::Design::PaperFluent);
+        QVERIFY(!bar->tabIcon(1).isNull());
+
+        const fs::ThemeColors &tc = tm.colors();
+        const QIcon drive = fs::tabGlyphIcon(fs::Glyph::Drive);
+        QVERIFY(colorDistance(inkOf(drive, QIcon::Normal, QIcon::Off), tc[fs::Token::Fg3]) <= 12);
+        QVERIFY(colorDistance(inkOf(drive, QIcon::Normal, QIcon::On), tc[fs::Token::Fg2]) <= 12);
+        QVERIFY(colorDistance(inkOf(fs::tabGlyphIcon(fs::Glyph::Folder), QIcon::Normal, QIcon::Off), tc[fs::Token::Folder]) <= 12);
+        QVERIFY(!fs::tabGlyphIcon(fs::Glyph::Network).isNull());
     }
 
     void paperFluentTokens()

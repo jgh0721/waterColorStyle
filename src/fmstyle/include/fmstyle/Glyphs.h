@@ -59,6 +59,8 @@ enum class Glyph : std::uint8_t {
     // 권한 대화상자(03 §1.13): 자물쇠(목록 14, 선 1.4) · 열쇠 구멍 자물쇠(위험 배지 22, 선 1.3)
     Lock,
     LockKeyhole,
+    // 패널 탭의 위치 종류: 네트워크 위치(UNC · SMB) — 화면 + 받침
+    Network,
 
     Count
 };
@@ -84,6 +86,10 @@ QIcon glyphIcon(Glyph glyph, const GlyphStateColors &colors, int px = 16);
 /// 디자인 · 라이트 · 다크를 바꿔도 다시 만들 필요가 없다(메뉴 · 도구 설명 · 도구 단추의 단색 아이콘).
 /// 방패는 늘 방패 두 색.
 QIcon themedGlyphIcon(Glyph glyph, const QWidget *widget = nullptr);
+
+/// 패널 탭의 위치 종류 아이콘 — 그릴 때 테마 색: 비활성 탭(QIcon::Off) Fg3, 선택 탭(QIcon::On) Fg2,
+/// 사용 안 함 Fg3. 채운 폴더(Folder)는 상태와 상관없이 --folder.
+QIcon tabGlyphIcon(Glyph glyph, const QWidget *widget = nullptr);
 
 /// 방패 아이콘(--shield / --shield-2). QStyle::SP_VistaShield로도 얻는다.
 QIcon shieldIcon(const ThemeColors &colors, int px = 16);

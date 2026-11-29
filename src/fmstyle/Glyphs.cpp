@@ -82,6 +82,8 @@ const std::array<Def, std::size_t(Glyph::Count)> &defs()
         {16, FM_STROKE("1.4") "<rect x='3' y='7' width='10' height='7' rx='1.5'/><path d='M5.5 7V5a2.5 2.5 0 0 1 5 0v2'/></g>"},
         {16, FM_STROKE("1.3") "<rect x='3' y='7' width='10' height='7' rx='1.5'/><path d='M5.5 7V5a2.5 2.5 0 0 1 5 0v2'/>"
              "<path d='M8 9.5v2'/></g>"},
+        // 패널 탭 위치 종류: 네트워크 위치 — 화면(드라이브와 같은 선 1.3) + 받침
+        {16, FM_STROKE("1.3") "<rect x='2' y='2.5' width='12' height='7' rx='1.6'/><path d='M8 9.5v3M4 13.5h8'/></g>"},
     }};
     return table;
 }
@@ -211,18 +213,30 @@ namespace {
 class ThemedGlyphEngine final : public QIconEngine
 {
 public:
-    ThemedGlyphEngine(Glyph glyph, const QWidget *widget)
+    /// Ui: 메뉴 · 도구 단추(보통 Fg2 · 마우스 올림 Fg). Tab: 패널 탭(비활성 Fg3 · 선택 Fg2 · 폴더는 --folder).
+    enum class Palette : std::uint8_t { Ui, Tab };
+
+    ThemedGlyphEngine(Glyph glyph, const QWidget *widget, Palette palette = Palette::Ui)
         : m_glyph(glyph)
         , m_widget(const_cast<QWidget *>(widget))
         , m_hasWidget(widget != nullptr)
+        , m_palette(palette)
     {
     }
 
-    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State) override
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
     {
         const ThemeColors &tc = m_hasWidget && m_widget ? themeColorsFor(m_widget) : ThemeManager::instance().colors();
         if (m_glyph == Glyph::Shield) {
             paintGlyph(painter, m_glyph, QRectF(rect), tc[Token::Shield], tc[Token::Shield2]);
+            return;
+        }
+        if (m_palette == Palette::Tab) {
+            const QColor color = m_glyph == Glyph::Folder   ? tc[Token::Folder]
+                               : mode == QIcon::Disabled    ? tc[Token::Fg3]
+                               : state == QIcon::On         ? tc[Token::Fg2]
+                                                            : tc[Token::Fg3];
+            paintGlyph(painter, m_glyph, QRectF(rect), color);
             return;
         }
         const QColor color = mode == QIcon::Disabled                              ? tc[Token::Fg3]
@@ -254,6 +268,7 @@ private:
     Glyph m_glyph;
     QPointer<QWidget> m_widget;
     bool m_hasWidget;
+    Palette m_palette;
 };
 
 } // namespace
@@ -263,6 +278,13 @@ QIcon themedGlyphIcon(Glyph glyph, const QWidget *widget)
     if (glyph == Glyph::None || glyph == Glyph::Count)
         return {};
     return QIcon(new ThemedGlyphEngine(glyph, widget));
+}
+
+QIcon tabGlyphIcon(Glyph glyph, const QWidget *widget)
+{
+    if (glyph == Glyph::None || glyph == Glyph::Count)
+        return {};
+    return QIcon(new ThemedGlyphEngine(glyph, widget, ThemedGlyphEngine::Palette::Tab));
 }
 
 } // namespace fm::style
