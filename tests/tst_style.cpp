@@ -6,6 +6,8 @@
 #include <fmstyle/PaperFluentStyle.h>
 #include <fmstyle/StyleProps.h>
 #include <fmstyle/ThemeManager.h>
+#include <fmwidgets/Button.h>
+#include <fmwidgets/FindBox.h>
 #include <fmwidgets/PanelTabStrip.h>
 
 #include <QApplication>
@@ -388,6 +390,40 @@ private Q_SLOTS:
         QTest::qWait(20);
         QVERIFY(push->sizeHint().height() > 28);
         QCOMPARE(tool->sizeHint().height(), push->sizeHint().height());
+    }
+
+    void paperHeaderRowAlignment()
+    {
+        // 메뉴 막대 오른쪽 줄(찾기 칸 · 파일 작업 · 설정)을 같은 높이 줄에 세로 가운데로 놓으면 위아래가 같다
+        fs::ThemeManager::instance().setDesign(fs::Design::PaperFluent);
+        QWidget row;
+        auto *layout = new QHBoxLayout(&row);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(4);
+        auto *find = new fm::ui::FindBox;
+        layout->addWidget(find);
+        auto *jobs = new fm::ui::Button(u"파일 작업 0 · 응답 필요 0"_s);
+        jobs->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+        layout->addWidget(jobs, 0, Qt::AlignVCenter);
+        QMenu menu;
+        menu.addAction(u"환경 설정"_s);
+        auto *settings = new QToolButton;
+        settings->setText(u"설정"_s);
+        settings->setMenu(&menu);
+        settings->setPopupMode(QToolButton::InstantPopup);
+        settings->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+        layout->addWidget(settings, 0, Qt::AlignVCenter);
+        row.resize(640, 32);
+        row.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&row));
+        QTest::qWait(20);
+        const QString geometry = u"find %1 jobs %2 settings %3"_s.arg(QDebug::toString(find->geometry()), QDebug::toString(jobs->geometry()),
+                                                                       QDebug::toString(settings->geometry()));
+        qInfo().noquote() << geometry;
+        for (const QWidget *button : {static_cast<QWidget *>(jobs), static_cast<QWidget *>(settings)}) {
+            QVERIFY2(button->geometry().top() == find->geometry().top(), qPrintable(geometry));
+            QVERIFY2(button->height() == find->height(), qPrintable(geometry));
+        }
     }
 
     void panelTabNewTabButton_data() { addDesigns(); }
