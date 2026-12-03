@@ -180,7 +180,8 @@ void DialogHeader::paintEvent(QPaintEvent *)
     p.setFont(titleFont());
     p.setPen(tc[T::Fg]);
     const QFontMetrics tfm(p.font());
-    const QRect titleRect(left, 0, width, kTitleLine);
+    const int titleHeight = m_subtitle.isEmpty() ? kBadge : kTitleLine;
+    const QRect titleRect(left, 0, width, titleHeight);
     if (m_titleTo.isEmpty()) {
         p.drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
                    tfm.elidedText(m_title, Qt::ElideRight, titleRect.width()));
@@ -189,10 +190,10 @@ void DialogHeader::paintEvent(QPaintEvent *)
         const int half = std::max(0, (width - arrow) / 2);
         const QString from = tfm.elidedText(m_title, Qt::ElideMiddle, std::max(half, width - arrow - tfm.horizontalAdvance(m_titleTo)));
         const int fromW = tfm.horizontalAdvance(from);
-        p.drawText(QRect(left, 0, fromW, kTitleLine), Qt::AlignLeft | Qt::AlignVCenter, from);
-        fs::paintGlyph(&p, fs::Glyph::ArrowRight, QRectF(left + fromW + 8, 3, 14, 14), tc[T::Fg3]);
+        p.drawText(QRect(left, 0, fromW, titleHeight), Qt::AlignLeft | Qt::AlignVCenter, from);
+        fs::paintGlyph(&p, fs::Glyph::ArrowRight, QRectF(left + fromW + 8, (titleHeight - 14) / 2, 14, 14), tc[T::Fg3]);
         const int toLeft = left + fromW + arrow;
-        p.drawText(QRect(toLeft, 0, std::max(0, left + width - toLeft), kTitleLine), Qt::AlignLeft | Qt::AlignVCenter,
+        p.drawText(QRect(toLeft, 0, std::max(0, left + width - toLeft), titleHeight), Qt::AlignLeft | Qt::AlignVCenter,
                    tfm.elidedText(m_titleTo, Qt::ElideMiddle, std::max(0, left + width - toLeft)));
     }
 
