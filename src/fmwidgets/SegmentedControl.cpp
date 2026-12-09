@@ -97,6 +97,7 @@ void SegmentedControl::rebuild()
         m_current = std::clamp(m_current < 0 ? 0 : m_current, 0, int(m_items.size()) - 1);
     if (QAbstractButton *b = button(m_current))
         b->setChecked(true);
+    applyTabStops();
     updateGeometry();
 }
 
@@ -318,9 +319,61 @@ void SegmentedControl::showToggleMenu()
         arrow->setDown(false);
 }
 
+QList<QAbstractButton *> SegmentedControl::segmentButtons() const
+{
+    QList<QAbstractButton *> list;
+    for (int i = 0; i < count(); ++i)
+        if (QAbstractButton *b = button(i))
+            list.append(b);
+    return list;
+}
+
+void SegmentedControl::setSingleTabStop(bool single)
+{
+    if (m_singleTabStop == single)
+        return;
+    m_singleTabStop = single;
+    applyTabStops();
+}
+
+void SegmentedControl::applyTabStops()
+{
+    // 조각은 QButtonGroup의 QPushButton이라 각자 Tab에 멈춘다. 하나만 멈추게 하면 나머지는 클릭 포커스만 남긴다.
+    for (int i = 0; i < count(); ++i) {
+        QAbstractButton *b = button(i);
+        if (!b)
+            continue;
+        if (!m_singleTabStop) {
+            b->setFocusPolicy(Qt::StrongFocus);
+            continue;
+        }
+        const int stop = m_current >= 0 ? m_current : 0;
+        b->setFocusPolicy(i == stop ? Qt::StrongFocus : Qt::ClickFocus);
+        b->installEventFilter(this);
+    }
+}
+
 bool SegmentedControl::eventFilter(QObject *watched, QEvent *event)
 {
-    if ((watched == m_toggle || watched == m_toggleMenuButton) && event->type() == QEvent::KeyPress) {
+    if (m_singleTabStop && event->type() == QEvent::KeyPress) {
+        auto *b = qobject_cast<QAbstractButton *>(watched);
+        const int at = b ? m_group->id(b) : -1;
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (at >= 0 && !(key->modifiers() & (Qt::AltModifier | Qt::ControlModifier | Qt::MetaModifier))) {
+            int delta = 0;
+            if (key->key() == Qt::Key_Left || key->key() == Qt::Key_Up)
+                delta = -1;
+            else if (key->key() == Qt::Key_Right || key->key() == Qt::Key_Down)
+                delta = 1;
+            if (delta) {
+                const int next = std::clamp((m_current >= 0 ? m_current : at) + delta, 0, count() - 1);
+                setCurrentIndex(next);
+                if (QAbstractButton *target = button(next))
+                    target->setFocus(Qt::TabFocusReason);
+                return true;
+            }
+        }
+    }    if ((watched == m_toggle || watched == m_toggleMenuButton) && event->type() == QEvent::KeyPress) {
         const auto *key = static_cast<QKeyEvent *>(event);
         if (key->key() == Qt::Key_Down && (key->modifiers() & Qt::AltModifier) && m_toggleMenu) {
             showToggleMenu();
@@ -352,6 +405,7 @@ void SegmentedControl::setCurrentIndex(int index)
     if (m_current == index)
         return;
     m_current = index;
+    applyTabStops();
     Q_EMIT currentIndexChanged(index);
 }
 

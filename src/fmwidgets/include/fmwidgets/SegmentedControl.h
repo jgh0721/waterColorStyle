@@ -58,6 +58,13 @@ public:
 
     int count() const noexcept { return int(m_items.size()); }
     QAbstractButton *button(int index) const;
+    /// 고르기 조각 단추들(순서대로) — 대화상자의 탭 순서를 짤 때.
+    QList<QAbstractButton *> segmentButtons() const;
+
+    /// 고른 조각에서만 Tab이 멈추고 ←→ · ↑↓로 옮기며 고른다(라디오 묶음과 같은 키보드 동작).
+    /// 기본은 꺼짐 — 조각마다 Tab이 멈추던 기존 화면의 탭 순서를 바꾸지 않는다.
+    void setSingleTabStop(bool single);
+    bool isSingleTabStop() const noexcept { return m_singleTabStop; }
 
     /// 고르기 조각들 오른쪽에 켜고 끄는 조각 하나를 붙인다(고르기와 별개로 켜짐 · 꺼짐 — 목업의 1줄 · … · 섬네일 ‖ 평면).
     /// 고르기 조각과의 경계는 굵은 구분선이다. menu를 주면 그 오른쪽에 ▾ 조각을 붙이고, ▾ 클릭 · 켜고 끄는 조각
@@ -87,6 +94,7 @@ private:
     void showToggleMenu();
     void applyLook();
     void refreshIcons();
+    void applyTabStops();
 
     QStringList m_items;
     QStringList m_toolTips;
@@ -94,6 +102,7 @@ private:
     int m_current = -1;
     Size m_size = Normal;
     bool m_expanding = false;
+    bool m_singleTabStop = false;
     QHBoxLayout *m_layout = nullptr;
     QButtonGroup *m_group = nullptr;
     QPushButton *m_toggle = nullptr;

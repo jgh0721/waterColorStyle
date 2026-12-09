@@ -89,6 +89,13 @@ fm_set_compile_options(tst_popups)
 add_test(NAME tst_popups COMMAND tst_popups)
 set_tests_properties(tst_popups PROPERTIES ENVIRONMENT "${_testEnv}")
 
+# 다중 이름 변경 위젯 — MaskEdit · RenamePlanView · TokenPalette · RangePicker · OffsetSpinBox · SegmentedControl 탭 정지
+qt_add_executable(tst_renamewidgets tst_renamewidgets.cpp)
+target_link_libraries(tst_renamewidgets PRIVATE Fm::widgets Qt6::Test)
+fm_set_compile_options(tst_renamewidgets)
+add_test(NAME tst_renamewidgets COMMAND tst_renamewidgets)
+set_tests_properties(tst_renamewidgets PROPERTIES ENVIRONMENT "${_testEnv}")
+
 # 웹 배치 — 흐름 배치(FlowLayout) · 유연 상자(FlexLayout)
 qt_add_executable(tst_layouts tst_layouts.cpp)
 target_link_libraries(tst_layouts PRIVATE Fm::widgets Qt6::Test)

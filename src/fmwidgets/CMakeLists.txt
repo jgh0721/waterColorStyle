@@ -15,6 +15,16 @@ qt_add_library(fmwidgets STATIC
     ValueInputs.cpp
     include/fmwidgets/KeySequenceDelegate.h
     include/fmwidgets/RenameComparisonView.h
+    include/fmwidgets/RenameParts.h
+    RenameParts.cpp
+    include/fmwidgets/MaskEdit.h
+    MaskEdit.cpp
+    include/fmwidgets/RenamePlanView.h
+    RenamePlanView.cpp
+    include/fmwidgets/TokenPalette.h
+    TokenPalette.cpp
+    include/fmwidgets/OffsetSpinBox.h
+    OffsetSpinBox.cpp
     include/fmwidgets/Banner.h
     include/fmwidgets/BarListCard.h
     include/fmwidgets/ReorderList.h
