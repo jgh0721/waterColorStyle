@@ -3,12 +3,14 @@
 #include <fmstyle/ThemeManager.h>
 
 #include <QApplication>
+#include <QDateTime>
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QLocale>
 #include <QPainter>
+#include <QScrollBar>
 
 namespace fm::ui {
 
@@ -251,8 +253,9 @@ QVariant RenamePlanModel::data(const QModelIndex &index, int role) const
         font.setItalic(true);
         return font;
     }
-    if (role == Qt::TextAlignmentRole && column == Order)
-        return int(Qt::AlignRight | Qt::AlignVCenter);
+    // 두 이름 열만 왼쪽 — 순서 · 크기 · 날짜 · 상태는 머리글과 같이 가운데.
+    if (role == Qt::TextAlignmentRole && column != Original && column != Proposed && column != Include)
+        return int(Qt::AlignCenter);
     return {};
 }
 
@@ -269,6 +272,8 @@ QVariant RenamePlanModel::headerData(int section, Qt::Orientation orientation, i
             return tr("체크를 풀면 이번 이름 바꾸기에서 빠지고 번호를 차지하지 않습니다.");
         return {};
     }
+    if (role == Qt::TextAlignmentRole)
+        return int(Qt::AlignCenter);
     if (role != Qt::DisplayRole)
         return {};
     switch (section) {
@@ -413,15 +418,13 @@ RenamePlanView::RenamePlanView(QWidget *parent)
     auto *header = horizontalHeader();
     header->setSectionsClickable(true);
     header->setHighlightSections(false);
+    header->setDefaultAlignment(Qt::AlignCenter);
     header->setSectionResizeMode(QHeaderView::Interactive);
     header->setSectionResizeMode(RenamePlanModel::Original, QHeaderView::Stretch);
     header->setSectionResizeMode(RenamePlanModel::Proposed, QHeaderView::Stretch);
     header->setSectionResizeMode(RenamePlanModel::Include, QHeaderView::Fixed);
     setColumnWidth(RenamePlanModel::Include, 28);
-    setColumnWidth(RenamePlanModel::Order, 64);
-    setColumnWidth(RenamePlanModel::Size, 84);
-    setColumnWidth(RenamePlanModel::Date, 128);
-    setColumnWidth(RenamePlanModel::Status, 180);
+    measureColumns();
     connect(header, &QHeaderView::sectionClicked, this, [this, header](int section) {
         if (section == RenamePlanModel::Original)
             Q_EMIT nameOrderRequested();
@@ -447,7 +450,7 @@ void RenamePlanView::updatePaired()
 {
     // 규칙 · 토큰 패널 사이에서는 목록이 좁다(1150 px 창에서 약 540 px). 크기 → 날짜 열이 먼저 비켜 주고,
     // 그래도 모자라면(자동) 두 줄로 묶는다. 두 줄이면 이름 열이 하나라 날짜 · 크기가 다시 들어올 수 있다.
-    constexpr int sizeWidth = 84, dateWidth = 128;
+    const int sizeWidth = m_sizeWidth, dateWidth = m_dateWidth;
     const int names = m_model->nameWidth(fontMetrics()) + 16;
     const int base = viewport()->width() - columnWidth(RenamePlanModel::Include) - columnWidth(RenamePlanModel::Order)
                      - columnWidth(RenamePlanModel::Status);
@@ -480,6 +483,47 @@ void RenamePlanView::resizeEvent(QResizeEvent *event)
 {
     QTableView::resizeEvent(event);
     updatePaired();
+}
+
+void RenamePlanView::changeEvent(QEvent *event)
+{
+    QTableView::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange || event->type() == QEvent::LocaleChange) {
+        measureColumns();
+        updatePaired();
+    }
+}
+
+void RenamePlanView::measureColumns()
+{
+    // 값과 머리글이 줄임 없이 들어가는 폭(좌우 여백 포함). 날짜는 이 PC의 짧은 형식에서 가장 넓은 시각(두 자리 월 · 일 · 시)으로 잰다.
+    // 상태는 짧은 상태 글자까지만 — 긴 오류는 줄이고 풍선 도움말과 마스크 아래 설명 줄에서 다 보인다.
+    const QFontMetrics cell(font());
+    const QFontMetrics head(horizontalHeader()->font());
+    constexpr int padding = 20;
+    const auto fit = [&](int section, const QStringList &values) {
+        int width = head.horizontalAdvance(m_model->headerData(section, Qt::Horizontal, Qt::DisplayRole).toString()) + padding + 4;
+        for (const auto &value : values)
+            width = qMax(width, cell.horizontalAdvance(value) + padding);
+        return width;
+    };
+    const QLocale locale;
+    const QDate day(2026, 12, 28);
+    m_sizeWidth = fit(RenamePlanModel::Size, {locale.formattedDataSize(qint64(1023) * 1024 * 1024 + qint64(1013) * 1024), RenamePlanModel::tr("폴더")});
+    m_dateWidth = fit(RenamePlanModel::Date, {locale.toString(QDateTime(day, QTime(10, 58)), QLocale::ShortFormat),
+                                              locale.toString(QDateTime(day, QTime(22, 58)), QLocale::ShortFormat)});
+    setColumnWidth(RenamePlanModel::Order, fit(RenamePlanModel::Order, {QStringLiteral("100000")}));
+    setColumnWidth(RenamePlanModel::Size, m_sizeWidth);
+    setColumnWidth(RenamePlanModel::Date, m_dateWidth);
+    setColumnWidth(RenamePlanModel::Status, fit(RenamePlanModel::Status, {QObject::tr("변경 없음"), QObject::tr("번호 붙임"), QObject::tr("건너뜀")}));
+}
+
+int RenamePlanView::preferredWidth(int nameWidth) const
+{
+    // updatePaired()가 크기 · 날짜를 숨기지 않는 너비: 고정 열 + 이름 두 열(글자 폭 + 16) + 틀 + 세로 스크롤 막대.
+    const int names = qMax(nameWidth, m_model->nameWidth(fontMetrics())) + 16;
+    return 2 * frameWidth() + verticalScrollBar()->sizeHint().width() + columnWidth(RenamePlanModel::Include)
+           + columnWidth(RenamePlanModel::Order) + columnWidth(RenamePlanModel::Status) + m_sizeWidth + m_dateWidth + 2 * names;
 }
 
 int RenamePlanView::currentKey() const

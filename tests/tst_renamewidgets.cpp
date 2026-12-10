@@ -1,16 +1,20 @@
 ﻿// 다중 이름 변경 위젯 테스트 — MaskEdit(자동 완성 · 빠른 수정 · 토큰 넣기 · 구간), RenamePlanModel/View(필터 ·
 // 개수 · key 찾기 · 조각 공급자 · 제외 · 편집 · 키), RangePicker(범위 · 비는 행), TokenPalette(값 · 찾기 · 넣기),
-// OffsetSpinBox(±시:분 · ±일d), SegmentedControl(탭 정지 1개 · 화살표 고르기).
+// OffsetSpinBox(±시:분 · ±일d), SegmentedControl(탭 정지 1개 · 화살표 고르기), 열 정렬 · 권장 너비, 작은 카드 띠 · 배지 ·
+// 적용 순서 줄.
 
+#include <fmwidgets/Card.h>
 #include <fmwidgets/MaskEdit.h>
 #include <fmwidgets/OffsetSpinBox.h>
 #include <fmwidgets/RenamePlanView.h>
+#include <fmwidgets/RenameSteps.h>
 #include <fmwidgets/SegmentedControl.h>
 #include <fmwidgets/TokenPalette.h>
 
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
+#include <QDateTime>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
@@ -212,11 +216,95 @@ private slots:
         view->setMode(1);
         QVERIFY(view->isColumnHidden(ui::RenamePlanModel::Proposed));
         QVERIFY(view->planModel()->isPaired());
-        // 좁은 자동 모드: 크기가 먼저 빠지고, 이름은 아직 한 줄이다.
+        // 좁은 자동 모드(권장 너비보다 40 px 좁게): 크기가 먼저 빠지고, 이름은 아직 한 줄이다.
         view->setMode(2);
-        window.resize(560, 400);
+        window.resize(view->preferredWidth() - 40 + window.width() - view->width(), 400);
         QTRY_VERIFY(view->isColumnHidden(ui::RenamePlanModel::Size));
         QVERIFY(!view->planModel()->isPaired());
+    }
+
+    void previewColumns()
+    {
+        using M = ui::RenamePlanModel;
+        ui::RenamePlanView view;
+        auto rows = sampleRows();
+        for (auto &row : rows)
+            row.date = QDateTime(QDate(2026, 12, 28), QTime(22, 58));
+        view.planModel()->setRows(rows);
+        const auto *model = view.planModel();
+        // 순서 · 크기 · 날짜 · 상태는 머리글과 같이 가운데, 두 이름 열은 왼쪽(기본).
+        for (const int column : {int(M::Order), int(M::Size), int(M::Date), int(M::Status)})
+            QCOMPARE(model->index(0, column).data(Qt::TextAlignmentRole).toInt(), int(Qt::AlignCenter));
+        QVERIFY(!model->index(0, M::Original).data(Qt::TextAlignmentRole).isValid());
+        QVERIFY(!model->index(0, M::Proposed).data(Qt::TextAlignmentRole).isValid());
+        for (int section = 0; section < model->columnCount(); ++section)
+            QCOMPARE(model->headerData(section, Qt::Horizontal, Qt::TextAlignmentRole).toInt(), int(Qt::AlignCenter));
+        // 권장 너비면 모든 열이 한 줄로 보이고, 날짜는 줄임 없이 들어간다.
+        view.setMode(2);
+        view.resize(view.preferredWidth(), 240);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QTRY_VERIFY(!view.isColumnHidden(M::Size));
+        QVERIFY(!view.isColumnHidden(M::Date));
+        QVERIFY(!view.isColumnHidden(M::Proposed));
+        const QString date = model->index(0, M::Date).data().toString();
+        QVERIFY(view.columnWidth(M::Date) >= view.fontMetrics().horizontalAdvance(date) + 8);
+        // 긴 이름 폭을 주면 그만큼 넓어진다.
+        QVERIFY(view.preferredWidth(300) > view.preferredWidth());
+        // 40 px 좁으면 크기 열이 먼저 비켜 준다.
+        view.resize(view.preferredWidth() - 40, 240);
+        QTRY_VERIFY(view.isColumnHidden(M::Size));
+        QVERIFY(!view.isColumnHidden(M::Proposed));
+    }
+
+    void compactCard()
+    {
+        ui::Card card(u"찾기 · 바꾸기"_s);
+        auto *badge = new ui::RenameBadge(ui::RenameBadge::Kind::Step, u"2"_s);
+        card.setLeadingWidget(badge);
+        card.setMeta(u"적용 2단계"_s);
+        auto *layout = new QVBoxLayout(&card);
+        layout->addWidget(new QLineEdit);
+        QCOMPARE(card.headerHeight(), ui::Card::kHeaderHeight);
+        card.setCompact(true);
+        QCOMPARE(card.headerHeight(), ui::Card::kCompactHeaderHeight);
+        card.resize(280, 90);
+        card.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&card));
+        QCOMPARE(card.contentsMargins().top(), ui::Card::kCompactHeaderHeight);
+        QCOMPARE(badge->parentWidget(), &card);
+        QCOMPARE(card.leadingWidget(), badge);
+        // 배지는 띠 안 왼쪽, 세로 가운데.
+        QVERIFY(badge->geometry().bottom() < ui::Card::kCompactHeaderHeight);
+        QVERIFY(qAbs(badge->geometry().center().y() - ui::Card::kCompactHeaderHeight / 2) <= 1);
+        QVERIFY(badge->x() <= 12);
+        // 제목 뒤 위젯(토큰 칩)은 제목 글자 바로 뒤, 같은 세로 가운데.
+        auto *chip = new ui::RenameBadge(u"[C]"_s, ui::RenameTone::Counter);
+        card.setTitleWidget(chip);
+        QCOMPARE(card.titleWidget(), chip);
+        QVERIFY(chip->x() > badge->geometry().right());
+        QVERIFY(qAbs(chip->geometry().center().y() - badge->geometry().center().y()) <= 1);
+        QVERIFY(chip->geometry().right() < card.width() - 10);
+        card.setCompact(false);
+        QCOMPARE(card.contentsMargins().top(), ui::Card::kHeaderHeight);
+    }
+
+    void stepStrip()
+    {
+        ui::RenameStepStrip strip;
+        strip.setLead(u"적용 순서"_s);
+        strip.setSteps({{u"1"_s, u"마스크"_s}, {u"2"_s, u"찾기·바꾸기"_s}, {u"✎"_s, u"직접 입력"_s, true}});
+        QCOMPARE(strip.text(), u"적용 순서: 1 마스크 › 2 찾기·바꾸기 › ✎ 직접 입력"_s);
+        QCOMPARE(strip.accessibleName(), strip.text());
+        QCOMPARE(strip.sizeHint().height(), 22);
+        const int wide = strip.sizeHint().width();
+        strip.setSteps({{u"1"_s, u"마스크"_s}});
+        QVERIFY(strip.sizeHint().width() < wide);
+        const ui::RenameBadge token(u"[C]"_s, ui::RenameTone::Counter);
+        const ui::RenameBadge step(ui::RenameBadge::Kind::Step, u"2"_s);
+        QCOMPARE(step.sizeHint(), QSize(17, 17));
+        QVERIFY(token.sizeHint().width() > step.sizeHint().width());
+        QCOMPARE(token.tone(), ui::RenameTone::Counter);
     }
 
     void rangePicker()

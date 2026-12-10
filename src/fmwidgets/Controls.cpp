@@ -1,4 +1,4 @@
-// Button · Switch · Card · ProgressBar — 스타일 속성을 켜 두는 얇은 서브클래스 (시안1 · 시안2 공통).
+﻿// Button · Switch · Card · ProgressBar — 스타일 속성을 켜 두는 얇은 서브클래스 (시안1 · 시안2 공통).
 
 #include "fmwidgets/Button.h"
 #include "fmwidgets/Card.h"
@@ -187,6 +187,7 @@ void Card::setTitle(const QString &title)
         return;
     m_title = title;
     applyTitleMargins();
+    placeHeaderWidget();
     update();
 }
 
@@ -197,7 +198,40 @@ void Card::applyTitleMargins()
     if (m_title.isEmpty())
         setContentsMargins(f, f, f, f);
     else
-        setContentsMargins(f, kHeaderHeight, f, f);
+        setContentsMargins(f, headerHeight(), f, f);
+}
+
+void Card::setCompact(bool compact)
+{
+    if (m_compact == compact)
+        return;
+    m_compact = compact;
+    if (!m_title.isEmpty())
+        applyTitleMargins();
+    placeHeaderWidget();
+    update();
+}
+
+QFont Card::titleFont() const
+{
+    return fs::pixelFont(font(), m_compact ? 12.5 : 13, QFont::DemiBold);
+}
+
+int Card::titleLeft() const
+{
+    const int pad = m_compact ? 10 : 14;
+    return m_leadingWidget && !m_leadingWidget->isHidden() ? pad + m_leadingWidget->sizeHint().width() + 7 : pad;
+}
+
+int Card::titleSuffixWidth() const
+{
+    return m_titleWidget && !m_titleWidget->isHidden() ? m_titleWidget->sizeHint().width() + 7 : 0;
+}
+
+// 제목 · 제목 뒤 위젯 · 보조 글자가 쓸 수 있는 오른쪽 끝.
+int Card::titleRight() const
+{
+    return m_headerWidget ? m_headerWidget->x() - 8 : width() - (m_compact ? 10 : 14);
 }
 
 bool Card::event(QEvent *event)
@@ -233,14 +267,46 @@ void Card::setHeaderWidget(QWidget *widget)
     }
 }
 
+void Card::setLeadingWidget(QWidget *widget)
+{
+    m_leadingWidget = widget;
+    if (widget) {
+        widget->setParent(this);
+        widget->show();
+    }
+    placeHeaderWidget();
+    update();
+}
+
+void Card::setTitleWidget(QWidget *widget)
+{
+    m_titleWidget = widget;
+    if (widget) {
+        widget->setParent(this);
+        widget->show();
+    }
+    placeHeaderWidget();
+    update();
+}
+
 void Card::placeHeaderWidget()
 {
-    if (!m_headerWidget)
-        return;
-    // 제목 오른쪽 남는 폭을 모두 쓸 수 있다(보조 글자는 그 사이에서 줄어든다)
-    const int titleWidth = QFontMetrics(fs::pixelFont(font(), 13, QFont::DemiBold)).horizontalAdvance(m_title);
-    const QSize s = m_headerWidget->sizeHint().boundedTo(QSize(std::max(0, width() - 14 - titleWidth - 20), kHeaderHeight - 4));
-    m_headerWidget->setGeometry(width() - 10 - s.width(), (kHeaderHeight - s.height()) / 2, s.width(), s.height());
+    const int band = headerHeight();
+    if (m_leadingWidget) {
+        const QSize s = m_leadingWidget->sizeHint().boundedTo(QSize(width(), band - 4));
+        m_leadingWidget->setGeometry(m_compact ? 10 : 14, (band - s.height()) / 2, s.width(), s.height());
+    }
+    const int textWidth = QFontMetrics(titleFont()).horizontalAdvance(m_title);
+    if (m_headerWidget) {
+        // 제목 오른쪽 남는 폭을 모두 쓸 수 있다(보조 글자는 그 사이에서 줄어든다)
+        const QSize s = m_headerWidget->sizeHint().boundedTo(QSize(std::max(0, width() - titleLeft() - textWidth - titleSuffixWidth() - 20), band - 4));
+        m_headerWidget->setGeometry(width() - 10 - s.width(), (band - s.height()) / 2, s.width(), s.height());
+    }
+    if (m_titleWidget) {
+        const QSize s = m_titleWidget->sizeHint().boundedTo(QSize(width(), band - 4));
+        const int shown = std::min(textWidth, std::max(0, titleRight() - titleLeft() - s.width() - 7));
+        m_titleWidget->setGeometry(titleLeft() + shown + 7, (band - s.height()) / 2, s.width(), s.height());
+    }
 }
 
 void Card::resizeEvent(QResizeEvent *event)
@@ -258,35 +324,43 @@ void Card::paintEvent(QPaintEvent *event)
         return;
     const fs::ThemeColors &tc = fs::themeColorsFor(this);
     QPainter p(this);
+    const int bandHeight = headerHeight();
     const QRectF card = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-    const QRectF band(card.left(), card.top(), card.width(), kHeaderHeight);
-    if (tc.isPaperFluent()) {
+    const QRectF band(card.left(), card.top(), card.width(), bandHeight);
+    if (tc.isPaperFluent() || m_compact) {
         p.save();
-        p.setRenderHint(QPainter::Antialiasing, true);
-        QPainterPath clip;
-        clip.addRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), 7.5, 7.5);
-        p.setClipPath(clip);
-        QLinearGradient wash(band.topLeft(), band.bottomLeft());
-        wash.setColorAt(0, tc[T::Alt]);
-        wash.setColorAt(1, tc[T::Surface]);
-        p.fillRect(band.adjusted(1, 1, -1, 0), wash);
+        if (tc.isPaperFluent()) {
+            p.setRenderHint(QPainter::Antialiasing, true);
+            QPainterPath clip;
+            clip.addRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), 7.5, 7.5);
+            p.setClipPath(clip);
+        }
+        if (m_compact) {
+            p.fillRect(band.adjusted(1, 1, -1, 0), tc[T::Head]);
+        } else {
+            QLinearGradient wash(band.topLeft(), band.bottomLeft());
+            wash.setColorAt(0, tc[T::Alt]);
+            wash.setColorAt(1, tc[T::Surface]);
+            p.fillRect(band.adjusted(1, 1, -1, 0), wash);
+        }
         p.restore();
     }
-    p.fillRect(QRectF(1, kHeaderHeight - 1, width() - 2, 1), tc[T::Grid]);
-    const int right = m_headerWidget ? m_headerWidget->x() - 8 : width() - 14;
-    QFont f = fs::pixelFont(font(), 13, QFont::DemiBold);
+    p.fillRect(QRectF(1, bandHeight - 1, width() - 2, 1), m_compact ? tc[T::Line] : tc[T::Grid]);
+    const int right = titleRight();
+    const int left = titleLeft();
+    QFont f = titleFont();
     p.setFont(f);
     p.setPen(isEnabled() ? tc[T::Fg] : tc[T::Fg3]);
     const QFontMetrics tm(f);
-    const int titleWidth = std::min(tm.horizontalAdvance(m_title), std::max(0, right - 14));
-    p.drawText(QRect(14, 0, titleWidth, kHeaderHeight - 1), Qt::AlignLeft | Qt::AlignVCenter, tm.elidedText(m_title, Qt::ElideRight, titleWidth));
+    const int titleWidth = std::min(tm.horizontalAdvance(m_title), std::max(0, right - left - titleSuffixWidth()));
+    p.drawText(QRect(left, 0, titleWidth, bandHeight - 1), Qt::AlignLeft | Qt::AlignVCenter, tm.elidedText(m_title, Qt::ElideRight, titleWidth));
     if (!m_meta.isEmpty()) {
-        const QFont mf = fs::pixelFont(font(), 11.5);
+        const QFont mf = fs::pixelFont(font(), m_compact ? 11 : 11.5);
         p.setFont(mf);
         p.setPen(tc[T::Fg3]);
-        const int left = 14 + titleWidth + 12;
-        p.drawText(QRect(left, 0, std::max(0, right - left), kHeaderHeight - 1), (m_headerWidget ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter,
-                   QFontMetrics(mf).elidedText(m_meta, Qt::ElideRight, std::max(0, right - left)));
+        const int metaLeft = left + titleWidth + titleSuffixWidth() + (m_titleWidget ? 8 : 12);
+        p.drawText(QRect(metaLeft, 0, std::max(0, right - metaLeft), bandHeight - 1), (m_headerWidget ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter,
+                   QFontMetrics(mf).elidedText(m_meta, Qt::ElideRight, std::max(0, right - metaLeft)));
     }
 }
 

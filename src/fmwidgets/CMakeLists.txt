@@ -21,6 +21,8 @@ qt_add_library(fmwidgets STATIC
     MaskEdit.cpp
     include/fmwidgets/RenamePlanView.h
     RenamePlanView.cpp
+    include/fmwidgets/RenameSteps.h
+    RenameSteps.cpp
     include/fmwidgets/TokenPalette.h
     TokenPalette.cpp
     include/fmwidgets/OffsetSpinBox.h

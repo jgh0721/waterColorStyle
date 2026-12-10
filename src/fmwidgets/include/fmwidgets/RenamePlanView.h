@@ -123,6 +123,9 @@ public:
     int mode() const { return m_mode; }
     int currentKey() const;
     void selectKey(int key, bool scroll = true);
+    /// 모든 열(순서 · 두 이름 · 크기 · 날짜 · 상태)이 한 줄로, 줄임 없이 보이는 너비 — 틀과 세로 스크롤 막대 포함.
+    /// nameWidth는 이름 열 글자 폭(여백 제외). 목록의 가장 긴 이름이 더 길면 그쪽을 쓴다.
+    int preferredWidth(int nameWidth = 0) const;
 
 Q_SIGNALS:
     void moveRequested(int key, int delta);
@@ -134,12 +137,16 @@ Q_SIGNALS:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     void updatePaired();
+    void measureColumns();
 
     RenamePlanModel *m_model;
     int m_mode = 2;
+    int m_sizeWidth = 84;
+    int m_dateWidth = 128;
 };
 
 } // namespace fm::ui
