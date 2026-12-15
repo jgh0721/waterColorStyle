@@ -1,4 +1,4 @@
-#include "fmwidgets/BarListCard.h"
+﻿#include "fmwidgets/BarListCard.h"
 
 #include <fmstyle/StylePaint.h>
 #include <fmstyle/ThemeManager.h>
@@ -160,7 +160,7 @@ void BarListCard::changed()
 int BarListCard::effectiveCodeWidth() const
 {
     // 코드가 하나도 없으면 칸을 두지 않는다
-    const QFontMetrics fm(fs::monoFont(11.5));
+    const QFontMetrics fm(fs::monoFontDelta(-0.5));
     int widest = -1;
     for (const Row &row : m_rows)
         if (!row.code.isEmpty())
@@ -282,7 +282,7 @@ void BarListCard::paintEvent(QPaintEvent *event)
     QPainter p(this);
 
     const Columns c = columns();
-    const QFont code = fs::monoFont(11.5);
+    const QFont code = fs::monoFontDelta(-0.5);
     const QFont label = labelFont(font());
     const QFont count = countFont(font());
     const QFont badge = badgeFont(font());

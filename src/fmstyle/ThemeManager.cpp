@@ -1,4 +1,4 @@
-#include "fmstyle/ThemeManager.h"
+﻿#include "fmstyle/ThemeManager.h"
 
 #include "fmstyle/FmStyle.h"
 #include "fmstyle/PaperFluentChrome.h"
@@ -134,10 +134,20 @@ void ThemeManager::setDarkTone(DarkTone tone)
     apply();
 }
 
+void ThemeManager::setUiFontPx(int px)
+{
+    px = std::clamp(px, 10, 32);
+    if (m_uiPx == px) return;
+    m_uiPx = px;
+    Q_EMIT fontsChanged();
+    if (m_installed)
+        for (QWidget *w : QApplication::topLevelWidgets()) w->update();
+}
+
 void ThemeManager::setMonoFont(const QString &family, int px)
 {
     const QString name = family.trimmed().isEmpty() ? u"Cascadia Mono"_s : family.trimmed();
-    px = std::clamp(px, 8, 24);
+    px = std::clamp(px, 8, 32);
     if (m_monoFamily == name && m_monoPx == px)
         return;
     m_monoFamily = name;

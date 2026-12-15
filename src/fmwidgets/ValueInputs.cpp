@@ -16,11 +16,20 @@ ChoiceBox::ChoiceBox(QWidget* Parent) : QComboBox(Parent)
     setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     setMinimumContentsLength(8);
 }
-TextField::TextField(QWidget* Parent) : QLineEdit(Parent) { setClearButtonEnabled(false); }
-void TextField::setMonospace(bool Enabled) { setFont(Enabled ? fm::style::monoFont(12) : QFont()); }
+TextField::TextField(QWidget* Parent) : QLineEdit(Parent) {
+    setClearButtonEnabled(false);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, [this] {
+        if (monospace_) setFont(fm::style::monoFontDelta());
+    });
+}
+void TextField::setMonospace(bool Enabled)
+{
+    monospace_ = Enabled;
+    setFont(Enabled ? fm::style::monoFontDelta() : QFont());
+}
 MultilineField::MultilineField(QWidget* Parent) : QPlainTextEdit(Parent)
 {
-    setFont(fm::style::monoFont(12)); setTabChangesFocus(true); setLineWrapMode(QPlainTextEdit::NoWrap);
+    fm::style::bindMonoFont(this); setTabChangesFocus(true); setLineWrapMode(QPlainTextEdit::NoWrap);
 }
 InlineNameEditor::InlineNameEditor(QWidget* Parent) : TextField(Parent)
 {

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // 스타일(FmStyle · WatercolorStyle)과 fm::ui 위젯이 같이 쓰는 그리기 도우미 — 글꼴, 키 칩, 태그,
 // 배지 · 배너 바탕. 치수는 캔버스 목업의 CSS 값이고, 시안2(워터컬러)는 모서리가 모두 0이다.
@@ -24,8 +24,17 @@ namespace fm::style {
 /// 포인트 크기(96 dpi 기준 px × 0.75)를 쓴다.
 QFont pixelFont(const QFont &base, qreal px, QFont::Weight weight = QFont::Normal);
 
+/// 목록과 고정폭은 자체 크기를 갖는다. 화면 역할 비율을 중복 적용하지 않는다.
+QFont pixelFontExact(const QFont &base, qreal px, QFont::Weight weight = QFont::Normal);
+/// 단축키와 그림 위 배지만 고정폭 종류와 화면 비율을 함께 쓴다.
+QFont badgeFont(qreal px = 11, QFont::Weight weight = QFont::Normal);
+
 /// 목업의 mono 글꼴(Cascadia Mono → JetBrains Mono → Consolas).
 QFont monoFont(qreal px, QFont::Weight weight = QFont::Normal);
+
+/// 12 px 시안의 크기 차이만 유지하고 기준 크기와 종류는 사용자 설정에서 가져온다.
+QFont monoFontDelta(qreal delta = 0, QFont::Weight weight = QFont::Normal);
+void bindMonoFont(QWidget *widget, qreal delta = 0);
 
 /// 숫자 너비를 고정(OpenType tnum)한다 — 진행 창 통계 · 크기 열.
 QFont withTabularNumbers(QFont font);

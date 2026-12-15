@@ -21,6 +21,8 @@ class TextField : public QLineEdit
 public:
     explicit TextField(QWidget* Parent = nullptr);
     void setMonospace(bool Enabled);
+private:
+    bool monospace_ = false;
 };
 class MultilineField : public QPlainTextEdit
 {

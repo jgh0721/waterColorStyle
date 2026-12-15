@@ -1,4 +1,4 @@
-// 사다리 — 레인 사이를 오간 자취 (시안1 · 시안2 공통).
+﻿// 사다리 — 레인 사이를 오간 자취 (시안1 · 시안2 공통).
 
 #include "fmwidgets/LaneLadder.h"
 
@@ -198,7 +198,7 @@ int LaneLadder::headerHeight() const
     if (m_lanes.isEmpty())
         return 0;
     const QFontMetrics fn(fs::pixelFont(font(), kLanePx, QFont::DemiBold));
-    const QFontMetrics fd(fs::monoFont(kDetailPx));
+    const QFontMetrics fd(fs::monoFontDelta(kDetailPx - 12));
     const bool anyDetail = std::any_of(m_lanes.cbegin(), m_lanes.cend(), [](const Lane &l) { return !l.detail.isEmpty(); });
     return 2 * kHeadPadY + fn.height() + (anyDetail ? fd.height() : 0) + 1;
 }
@@ -247,10 +247,10 @@ void LaneLadder::paintEvent(QPaintEvent *)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QFont fTime = fs::withTabularNumbers(fs::monoFont(kTimePx));
+    const QFont fTime = fs::withTabularNumbers(fs::monoFontDelta(kTimePx - 12));
     const QFont fText = fs::pixelFont(font(), kTextPx);
     const QFont fLane = fs::pixelFont(font(), kLanePx, QFont::DemiBold);
-    const QFont fDetail = fs::monoFont(kDetailPx);
+    const QFont fDetail = fs::monoFontDelta(kDetailPx - 12);
 
     const int head = headerHeight();
     const int textX = m_timeWidth + m_laneWidth;

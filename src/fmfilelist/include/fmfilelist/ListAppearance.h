@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // 목록 · 섬네일의 표시 설정(설정 › 파일 패널 · 섬네일 보기의 값)과 디자인별 치수.
 
@@ -67,6 +67,11 @@ struct ThumbnailAppearance
     bool boldSelection = true;
     InactiveCursor inactiveCursor = InactiveCursor::Dashed;
     bool secondaryLine = false;  // 이름 아래 보조 글자 줄(SecondaryTextRole) — 켜면 타일이 한 줄 높아진다
+
+    // 목록 글꼴로 측정한 실행 시 값이다. 저장되는 썸네일 설정과 분리한다.
+    qreal captionScale = 1.0;
+    int nameHeight = 16;
+    int infoHeight = 15;
 
     /// 타일 폭 — max(크기 + 28, 100): 96 → 124(Main 보드, PLAN §11).
     int tileWidth() const noexcept { return std::max(size + 28, 100); }

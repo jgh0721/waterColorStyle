@@ -1,4 +1,4 @@
-// 설정 › 관리자 권한(docs/specs/05 §2.4) — 왼쪽 행은 .ui, 오른쪽 보호된 위치 · 최근 권한 요청은 코드.
+﻿// 설정 › 관리자 권한(docs/specs/05 §2.4) — 왼쪽 행은 .ui, 오른쪽 보호된 위치 · 최근 권한 요청은 코드.
 
 #include "SettingsPages_p.h"
 
@@ -271,6 +271,10 @@ private:
             result->setData(r.kind, kResultRole);
             model->appendRow({time, new QStandardItem(QString::fromUtf8(r.op)), target, result});
         }
+        connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, model, [model, view] {
+            for (int row = 0; row < model->rowCount(); ++row)
+                model->item(row, 0)->setFont(fs::withTabularNumbers(fs::pixelFont(view->font(), 12)));
+        });
         view->setModel(model);
         view->setItemDelegateForColumn(3, new ResultDelegate(view));
         view->header()->setStretchLastSection(false);

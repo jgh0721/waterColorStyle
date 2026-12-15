@@ -1,6 +1,7 @@
 ﻿#include "DockInternal_p.h"
 
 #include <fmstyle/StyleProps.h>
+#include <fmstyle/ThemeManager.h>
 
 #include <QApplication>
 #include <QBoxLayout>
@@ -55,6 +56,7 @@ SideTab::SideTab(DockWidget *dock, SideBar *bar)
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::NoFocus);
     setFont(tabFontOf(bar));
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] { setFont(tabFontOf(this)); updateGeometry(); });
     m_hoverTimer.setSingleShot(true);
     m_hoverTimer.setInterval(300);
     connect(&m_hoverTimer, &QTimer::timeout, this, [this] {

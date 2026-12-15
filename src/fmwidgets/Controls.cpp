@@ -34,6 +34,9 @@ Button::Button(const QString &text, QWidget *parent)
     : QPushButton(text, parent)
 {
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::changed, this, &Button::refreshIcon);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] {
+        if (m_role == Link) setFont(fs::pixelFont(QFont(), 12.5));
+    });
 }
 
 void Button::setRole(Role role)
@@ -173,6 +176,12 @@ Card::Card(QWidget *parent)
     setFrameShape(QFrame::StyledPanel);
     setLineWidth(1);
     fs::setCard(this);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] {
+        applyTitleMargins();
+        placeHeaderWidget();
+        updateGeometry();
+        update();
+    });
 }
 
 Card::Card(const QString &title, QWidget *parent)
@@ -210,6 +219,11 @@ void Card::setCompact(bool compact)
         applyTitleMargins();
     placeHeaderWidget();
     update();
+}
+
+int Card::headerHeight() const
+{
+    return std::max(m_compact ? kCompactHeaderHeight : kHeaderHeight, QFontMetrics(titleFont()).height() + 6);
 }
 
 QFont Card::titleFont() const

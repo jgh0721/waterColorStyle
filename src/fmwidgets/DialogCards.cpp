@@ -1,4 +1,4 @@
-#include "fmwidgets/DialogCards.h"
+﻿#include "fmwidgets/DialogCards.h"
 
 #include "fmwidgets/Label.h"
 
@@ -80,7 +80,7 @@ void paintIcon(QPainter *p, const IconSpec &icon, const QRectF &rect, const fs::
 QFont valueFont(const QFont &base, KeyValueCard::ValueStyle style)
 {
     switch (style) {
-    case KeyValueCard::Mono:   return fs::monoFont(12.5);
+    case KeyValueCard::Mono:   return fs::monoFontDelta(0.5);
     case KeyValueCard::Strong: return fs::pixelFont(base, 13, QFont::DemiBold);
     case KeyValueCard::Normal: break;
     }
@@ -316,7 +316,7 @@ void ItemListCard::paintEvent(QPaintEvent *event)
     QPainter p(this);
     const bool overflow = m_items.size() > m_maxRows;
     const int rows = visibleRows();
-    const QFont mono = fs::monoFont(12.5);
+    const QFont mono = fs::monoFontDelta(0.5);
     const int left = 1 + kListPadX;
     const int right = width() - 1 - kListPadX;
     for (int i = 0; i < rows; ++i) {
@@ -446,7 +446,7 @@ void ActionCard::paintEvent(QPaintEvent *)
     p.setPen(isEnabled() ? tc[T::Fg] : tc[T::Fg3]);
     p.drawText(QRectF(textLeft, top, textWidth, kAltLine1),
                Qt::AlignLeft | Qt::AlignVCenter | (mnemonic ? Qt::TextShowMnemonic : Qt::TextHideMnemonic), text());
-    const QFont mono = fs::monoFont(12);
+    const QFont mono = fs::monoFontDelta();
     p.setFont(mono);
     p.setPen(tc[T::Fg3]);
     p.drawText(QRectF(textLeft, top + kAltLine1, textWidth, kAltLine2), Qt::AlignLeft | Qt::AlignVCenter,

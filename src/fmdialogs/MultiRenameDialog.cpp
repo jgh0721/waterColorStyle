@@ -1,10 +1,11 @@
-#include "fmdialogs/MultiRenameDialog.h"
+﻿#include "fmdialogs/MultiRenameDialog.h"
 
 #include "ui_MultiRenameDialog.h"
 
 #include "fmdialogs/RenamePreview.h"
 
 #include <fmstyle/StylePaint.h>
+#include <fmstyle/ThemeManager.h>
 #include <fmwidgets/DialogChrome.h>
 
 #include <QInputDialog>
@@ -62,7 +63,9 @@ MultiRenameDialog::MultiRenameDialog(const Context &context, QWidget *parent)
     ui->maskEdit->setFont(fm::style::monoFont(13));
     ui->extEdit->setFont(fm::style::monoFont(13));
     ui->extCaseSegment->setSegmentSize(fm::ui::SegmentedControl::Normal);
-    ui->extCaseSegment->setFont(fm::style::pixelFont(font(), 12));  // 목업 .seg-b 12 px
+    const auto refreshFont = [this] { ui->extCaseSegment->setFont(fm::style::pixelFont(font(), 12)); };
+    refreshFont();
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, refreshFont);
     ui->recordSegment->setSegmentSize(fm::ui::SegmentedControl::Small);
     ui->previewView->setModel(m_model);
     // 기본 단추를 두지 않는다 — 마스크 입력 중 Enter로 실행되지 않게(02 §9.1).

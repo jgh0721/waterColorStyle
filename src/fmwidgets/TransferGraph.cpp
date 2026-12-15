@@ -1,5 +1,6 @@
 ﻿#include "fmwidgets/TransferGraph.h"
 
+#include <fmstyle/StylePaint.h>
 #include <fmstyle/ThemeColors.h>
 #include <fmstyle/ThemeManager.h>
 #include <fmstyle/WatercolorChrome.h>
@@ -456,10 +457,8 @@ void TransferGraph::paintEvent(QPaintEvent *)
         p.drawRoundedRect(frame, 6 * round, 6 * round);
     }
 
-    QFont small = font();
-    small.setPixelSize(11);
-    QFont header = font();
-    header.setPixelSize(12);
+    const QFont small = fm::style::pixelFont(font(), 11);
+    const QFont header = fm::style::pixelFont(font(), 12);
 
     // 곡선이 글자를 지나가도 읽히도록 글자 뒤에 바탕색을 반투명하게 깐다
     const QColor backdrop = m_framed ? tc[Token::Surface] : palette().color(backgroundRole());

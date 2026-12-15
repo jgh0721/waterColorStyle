@@ -1,4 +1,4 @@
-#include "fmwidgets/Label.h"
+﻿#include "fmwidgets/Label.h"
 
 #include <fmstyle/StylePaint.h>
 #include <fmstyle/ThemeManager.h>
@@ -62,6 +62,7 @@ Label::Label(const QString &text, TextRole role, QWidget *parent)
     , m_role(role)
 {
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::changed, this, &Label::apply);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, &Label::apply);
     apply();
 }
 
@@ -114,7 +115,7 @@ void Label::apply()
         return;
     m_applying = true;
     const RoleSpec spec = specOf(m_role);
-    QFont f = m_mono ? fs::monoFont(spec.px, spec.weight) : fs::pixelFont(QFont(), spec.px, spec.weight);
+    QFont f = m_mono ? fs::monoFontDelta(spec.px - 12, spec.weight) : fs::pixelFont(QFont(), spec.px, spec.weight);
     if (spec.tnum || m_tnum)
         f = fs::withTabularNumbers(f);
     setFont(f);

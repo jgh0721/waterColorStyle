@@ -1,4 +1,4 @@
-// 두 줄 시간 흐름 — 같은 자 위의 두 쪽 자취 (시안1 · 시안2 공통).
+﻿// 두 줄 시간 흐름 — 같은 자 위의 두 쪽 자취 (시안1 · 시안2 공통).
 
 #include "fmwidgets/PairedTimeline.h"
 
@@ -244,7 +244,7 @@ void PairedTimeline::paintEvent(QPaintEvent *)
     const QRectF plot = plotRect();
     const QFont fLabel = fs::pixelFont(font(), kLabelPx, QFont::DemiBold);
     const QFont fDetail = fs::pixelFont(font(), kAxisPx);
-    const QFont fAxis = fs::withTabularNumbers(fs::monoFont(kAxisPx));
+    const QFont fAxis = fs::withTabularNumbers(fs::monoFontDelta(kAxisPx - 12));
 
     // 자 — 양 끝과 가운데만 적는다. 눈금이 촘촘하면 글이 서로를 가린다.
     p.setFont(fAxis);

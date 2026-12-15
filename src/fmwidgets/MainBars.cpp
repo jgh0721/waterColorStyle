@@ -39,7 +39,6 @@ CommandLine::CommandLine(QWidget *parent)
     layout->addWidget(m_prompt);
     layout->addWidget(m_edit, 1);
     m_prompt->setTextInteractionFlags(Qt::NoTextInteraction);
-    applyFonts();
     m_edit->setPlaceholderText(u"명령 입력 — Ctrl+↓ 기록"_s);
     m_edit->setAccessibleName(u"명령줄"_s);
     m_edit->installEventFilter(this);
@@ -57,7 +56,7 @@ CommandLine::CommandLine(QWidget *parent)
         Q_EMIT commandEntered(command);
     });
     connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, &CommandLine::applyMetrics);
-    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, &CommandLine::applyFonts);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, &CommandLine::applyMetrics);
     applyMetrics();
 }
 
@@ -86,6 +85,7 @@ void CommandLine::applyFonts()
 
 void CommandLine::applyMetrics()
 {
+    applyFonts();
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
     const bool wc = tc.isWatercolor();
     const bool paper = tc.isPaperFluent();
@@ -96,21 +96,21 @@ void CommandLine::applyMetrics()
     QPalette palette = m_edit->palette();
     palette.setColor(QPalette::Base, wc || paper ? tc[Token::Field] : tc[Token::Surface]);
     m_edit->setPalette(palette);
-    m_edit->setFixedHeight(wc ? 25 : 28);
+    m_edit->setFixedHeight(std::max(wc ? 25 : 28, m_edit->fontMetrics().height() + 8));
     QPalette labelPalette = m_prompt->palette();
     labelPalette.setColor(QPalette::WindowText, tc[Token::Fg2]);
     m_prompt->setPalette(labelPalette);
     // A product proxy style may repolish QLabel after the global palette changes.
     // Keep the prompt's semantic foreground when switching schemes at runtime.
     m_prompt->setStyleSheet(QStringLiteral("color: %1;").arg(tc[Token::Fg2].name()));
-    setFixedHeight(wc ? 33 : paper ? 36 : 34);
+    setFixedHeight(sizeHint().height());
     update();
 }
 
 QSize CommandLine::sizeHint() const
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
-    return QSize(480, tc.isWatercolor() ? 33 : tc.isPaperFluent() ? 36 : 34);
+    return QSize(480, std::max(tc.isWatercolor() ? 33 : tc.isPaperFluent() ? 36 : 34, m_edit->minimumHeight() + (tc.isPaperFluent() ? 8 : 2)));
 }
 
 void CommandLine::paintEvent(QPaintEvent *)
@@ -197,7 +197,7 @@ QSize FunctionKeyButton::sizeHint() const
     const bool paper = fm::style::themeColorsFor(this).isPaperFluent();
     const int keyWidth = wc || paper ? QFontMetrics(fm::style::pixelFont(this->font(), 12, QFont::Bold)).horizontalAdvance(m_keys + u' ')
                                      : fm::style::keyChipSize(m_keys).width() + 8;
-    return QSize(12 + keyWidth + textWidth, wc ? 28 : paper ? 26 : 31);
+    return QSize(12 + keyWidth + textWidth, std::max(wc ? 28 : paper ? 26 : 31, QFontMetrics(font).height() + 6));
 }
 
 QSize FunctionKeyButton::minimumSizeHint() const
@@ -284,6 +284,7 @@ FunctionKeyBar::FunctionKeyBar(QWidget *parent)
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, &FunctionKeyBar::applyMetrics);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, &FunctionKeyBar::applyMetrics);
     applyMetrics();
 }
 
@@ -292,6 +293,7 @@ FunctionKeyButton *FunctionKeyBar::addKey(const QString &keys, const QString &te
     auto *button = new FunctionKeyButton(keys, text, this);
     m_layout->addWidget(button, 1);
     m_buttons.append(button);
+    button->setFixedHeight(button->sizeHint().height());
     connect(button, &QPushButton::clicked, this, [this, keys] { Q_EMIT triggered(keys); });
     return button;
 }
@@ -304,9 +306,9 @@ void FunctionKeyBar::applyMetrics()
     // 시안1: 32 · 위 1 px 선 · 칸 사이 1 px 선 / 시안2: 36 · 간격 4 · 안쪽 2 4 6 / 시안3: 38 · 간격 4 · 안쪽 6 8, 단추 26
     m_layout->setContentsMargins(wc ? 4 : paper ? 8 : 0, wc ? 2 : paper ? 6 : 1, wc ? 4 : paper ? 8 : 0, wc ? 6 : paper ? 6 : 0);
     m_layout->setSpacing(wc || paper ? 4 : 1);
-    setFixedHeight(wc ? 36 : paper ? 38 : 32);
+    setFixedHeight(sizeHint().height());
     for (FunctionKeyButton *b : std::as_const(m_buttons)) {
-        b->setFixedHeight(wc ? 28 : paper ? 26 : 31);
+        b->setFixedHeight(b->sizeHint().height());
         b->update();
     }
     update();
@@ -315,7 +317,9 @@ void FunctionKeyBar::applyMetrics()
 QSize FunctionKeyBar::sizeHint() const
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
-    return QSize(720, tc.isWatercolor() ? 36 : tc.isPaperFluent() ? 38 : 32);
+    const int padding = tc.isWatercolor() ? 8 : tc.isPaperFluent() ? 12 : 1;
+    return QSize(720, std::max(tc.isWatercolor() ? 36 : tc.isPaperFluent() ? 38 : 32,
+                               QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 6 + padding));
 }
 
 void FunctionKeyBar::paintEvent(QPaintEvent *)
@@ -355,6 +359,9 @@ FindBox::FindBox(QWidget *parent)
     setAccessibleName(u"현재 폴더에서 찾기"_s);
     setClearButtonEnabled(true);
     setFont(fm::style::pixelFont(font(), 12.5));
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, [this] {
+        setFont(fm::style::pixelFont(QFont(), 12.5));
+    });
     m_icon = addAction(QIcon(), QLineEdit::LeadingPosition);
     connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, &FindBox::refreshIcon);
     refreshIcon();

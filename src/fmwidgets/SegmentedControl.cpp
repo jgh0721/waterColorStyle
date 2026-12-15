@@ -1,4 +1,4 @@
-#include "fmwidgets/SegmentedControl.h"
+﻿#include "fmwidgets/SegmentedControl.h"
 
 #include <fmstyle/StylePaint.h>
 #include <fmstyle/StyleProps.h>
@@ -61,6 +61,7 @@ SegmentedControl::SegmentedControl(const QStringList &items, QWidget *parent)
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_group, &QButtonGroup::idClicked, this, &SegmentedControl::setCurrentIndex);
     connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, &SegmentedControl::refreshIcons);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, &SegmentedControl::applyLook);
     setItems(items);
 }
 

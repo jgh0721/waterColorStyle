@@ -26,13 +26,15 @@ private:
 };
 HexBufferEditor::HexBufferEditor(QWidget* Parent) : QAbstractScrollArea(Parent), undo_(new QUndoStack(this))
 {
-    setFocusPolicy(Qt::StrongFocus); setFont(fm::style::monoFont(12)); setAccessibleName(tr("이진 데이터 16진 편집기"));
+    setFocusPolicy(Qt::StrongFocus); setFont(fm::style::monoFontDelta()); setAccessibleName(tr("이진 데이터 16진 편집기"));
     setAccessibleDescription(tr("오프셋 · 16진 · 문자. 화살표로 이동, Shift로 선택, Ctrl+C/V로 16진 복사와 붙여넣기."));
     connect(verticalScrollBar(), &QScrollBar::valueChanged, viewport(), qOverload<>(&QWidget::update));
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, viewport(), qOverload<>(&QWidget::update));
-    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, [this] {
-        setFont(fm::style::monoFont(12)); updateMetrics(); viewport()->update();
-    });
+    const auto refresh = [this] {
+        setFont(fm::style::monoFontDelta()); updateMetrics(); viewport()->update();
+    };
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, refresh);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, refresh);
     setInsertMode(false); updateMetrics();
 }
 void HexBufferEditor::setInsertMode(bool Insert)

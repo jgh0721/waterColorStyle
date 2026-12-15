@@ -29,12 +29,14 @@ QFont stepFont(const QFont &base)
     return fs::pixelFont(base, 10.5, QFont::DemiBold);
 }
 
-QFont tokenFont(const QFont &base)
+QFont tokenFont(const QFont &)
 {
-    QFont font = fs::pixelFont(base, 11.5);
-    font.setFamilies({QStringLiteral("Cascadia Mono"), QStringLiteral("Consolas"), QStringLiteral("Courier New")});
-    font.setStyleHint(QFont::Monospace);
-    return font;
+    return fs::monoFontDelta(-0.5);
+}
+
+int stepDiameter()
+{
+    return std::max(kStepDiameter, QFontMetrics(stepFont(QFont())).height() + 2);
 }
 
 QString separator()
@@ -51,6 +53,7 @@ RenameBadge::RenameBadge(QWidget *parent)
     : QWidget(parent)
 {
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] { updateGeometry(); update(); });
     setAttribute(Qt::WA_TransparentForMouseEvents);
 }
 
@@ -78,9 +81,12 @@ void RenameBadge::setBadge(Kind kind, const QString &text, RenameTone tone)
 
 QSize RenameBadge::badgeSize(Kind kind, const QString &text, const QFont &base)
 {
-    if (kind != Kind::Token)
-        return {kStepDiameter, kStepDiameter};
-    return {QFontMetrics(tokenFont(base)).horizontalAdvance(text) + 2 * kTokenPad, kTokenHeight};
+    if (kind != Kind::Token) {
+        const int side = stepDiameter();
+        return {side, side};
+    }
+    const QFontMetrics metrics(tokenFont(base));
+    return {metrics.horizontalAdvance(text) + 2 * kTokenPad, std::max(kTokenHeight, metrics.height() + 2)};
 }
 
 void RenameBadge::paintBadge(QPainter &painter, const QRect &rect, Kind kind, const QString &text, RenameTone tone,
@@ -151,6 +157,7 @@ RenameStepStrip::RenameStepStrip(QWidget *parent)
     : QWidget(parent)
 {
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] { updateGeometry(); update(); });
 }
 
 void RenameStepStrip::setLead(const QString &lead)
@@ -196,12 +203,12 @@ QSize RenameStepStrip::sizeHint() const
     for (int i = 0; i < m_steps.size(); ++i) {
         const auto &step = m_steps.at(i);
         if (!step.badge.isEmpty())
-            width += kStepDiameter + kBadgeGap;
+            width += stepDiameter() + kBadgeGap;
         width += metrics.horizontalAdvance(step.text);
         if (i + 1 < m_steps.size())
             width += 2 * kSeparatorGap + metrics.horizontalAdvance(separator());
     }
-    return {width, kStripHeight};
+    return {width, std::max({kStripHeight, stepDiameter() + 4, metrics.height() + 4})};
 }
 
 void RenameStepStrip::paintEvent(QPaintEvent *)
@@ -209,7 +216,8 @@ void RenameStepStrip::paintEvent(QPaintEvent *)
     const fs::ThemeColors &tc = fs::themeColorsFor(this);
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    const QRectF pill = QRectF(0, (height() - kStripHeight) / 2.0, width(), kStripHeight).adjusted(0.5, 0.5, -0.5, -0.5);
+    const int lineHeight = sizeHint().height();
+    const QRectF pill = QRectF(0, (height() - lineHeight) / 2.0, width(), lineHeight).adjusted(0.5, 0.5, -0.5, -0.5);
     painter.setPen(QPen(tc[T::Grid], 1));
     painter.setBrush(tc[T::Alt]);
     painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
@@ -218,7 +226,6 @@ void RenameStepStrip::paintEvent(QPaintEvent *)
     const QFontMetrics metrics(font);
     painter.setFont(font);
     const int top = int(pill.top());
-    const int lineHeight = kStripHeight;
     int x = kStripLeft;
     const auto drawText = [&](const QString &text, const QColor &color) {
         const int advance = metrics.horizontalAdvance(text);
@@ -234,11 +241,12 @@ void RenameStepStrip::paintEvent(QPaintEvent *)
     for (int i = 0; i < m_steps.size(); ++i) {
         const auto &step = m_steps.at(i);
         if (!step.badge.isEmpty()) {
-            const QRect badge(x, top + (lineHeight - kStepDiameter) / 2, kStepDiameter, kStepDiameter);
+            const int side = stepDiameter();
+            const QRect badge(x, top + (lineHeight - side) / 2, side, side);
             RenameBadge::paintBadge(painter, badge, step.manual ? RenameBadge::Kind::Manual : RenameBadge::Kind::Step,
                                     step.badge, RenameTone::Plain, this->font(), this);
             painter.setFont(font);
-            x += kStepDiameter + kBadgeGap;
+            x += stepDiameter() + kBadgeGap;
         }
         drawText(step.text, tc[T::Fg2]);
         if (i + 1 < m_steps.size()) {

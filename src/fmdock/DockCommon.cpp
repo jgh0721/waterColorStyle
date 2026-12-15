@@ -1,6 +1,7 @@
 ﻿#include "DockInternal_p.h"
 
 #include <fmstyle/StyleProps.h>
+#include <fmstyle/StylePaint.h>
 #include <fmstyle/ThemeManager.h>
 #include <fmwidgets/Menu.h>
 
@@ -55,8 +56,7 @@ fs::DockMetrics metricsOf(const QWidget *widget)
 QFont tabFontOf(const QWidget *widget)
 {
     QFont f = widget ? widget->font() : QApplication::font();
-    f.setPixelSize(12);
-    return f;
+    return fs::pixelFont(f, 12, f.weight());
 }
 
 int tabHeightOf(const QWidget *widget)
@@ -67,6 +67,7 @@ int tabHeightOf(const QWidget *widget)
     opt.shape = QTabBar::RoundedNorth;
     opt.text = u"Tab"_s;
     const QFontMetrics fm(tabFontOf(widget));
+    opt.fontMetrics = fm;
     const QStyle *style = widget ? widget->style() : QApplication::style();
     const int vspace = style->pixelMetric(QStyle::PM_TabBarTabVSpace, &opt, widget);
     const QSize contents(fm.horizontalAdvance(opt.text) + style->pixelMetric(QStyle::PM_TabBarTabHSpace, &opt, widget),

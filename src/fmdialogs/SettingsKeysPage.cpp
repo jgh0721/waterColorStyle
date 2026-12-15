@@ -1,4 +1,4 @@
-// 설정 › 키보드(docs/specs/05 §2.5) — 도구 줄 · 대화상자 구역은 .ui, 단축키 표(범주 = 묶음 머리, 명령 = 행) · 키 입력 ·
+﻿// 설정 › 키보드(docs/specs/05 §2.5) — 도구 줄 · 대화상자 구역은 .ui, 단축키 표(범주 = 묶음 머리, 명령 = 행) · 키 입력 ·
 // 충돌 배너는 코드. 충돌은 범위를 보고 판정한다(창 ⊃ 패널 ⊃ 파일 목록, 대화상자는 독립).
 
 #include "SettingsPages_p.h"
@@ -8,6 +8,7 @@
 #include <fmsettings/Commands.h>
 #include <fmstyle/Glyphs.h>
 #include <fmstyle/StylePaint.h>
+#include <fmstyle/ThemeManager.h>
 #include <fmstyle/StyleProps.h>
 #include <fmwidgets/Button.h>
 #include <fmwidgets/SettingsWidgets.h>
@@ -150,7 +151,9 @@ public:
         layout->setContentsMargins(14 + 16 + 10, 6, 12, 7);
         layout->setSpacing(10);
         m_text = new QLabel(tr("%1은 ‘%2’에 이미 쓰입니다. 바꾸면 그 명령의 단축키가 비워집니다.").arg(key, command), this);
-        m_text->setFont(fs::pixelFont(font(), 12.5));
+        const auto refreshFont = [this] { m_text->setFont(fm::style::pixelFont(font(), 12.5)); };
+        refreshFont();
+        connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, refreshFont);
         m_text->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // 좁으면 단추보다 글이 먼저 잘린다
         m_text->setToolTip(m_text->text());
         force = new fm::ui::Button(tr("그래도 바꾸기(&O)"), this);

@@ -243,6 +243,7 @@ PanelTabStrip::PanelTabStrip(QWidget *parent)
 
     connect(m_add, &QToolButton::clicked, this, &PanelTabStrip::newTabRequested);
     connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, &PanelTabStrip::applyMetrics);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, &PanelTabStrip::applyMetrics);
     applyMetrics();
 }
 
@@ -289,7 +290,7 @@ fm::style::Glyph PanelTabStrip::tabGlyph(int index) const
 
 QSize PanelTabStrip::sizeHint() const
 {
-    return QSize(320, isWatercolor(this) ? 28 : 32);
+    return QSize(320, std::max(isWatercolor(this) ? 28 : 32, QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 10));
 }
 
 QSize PanelTabStrip::minimumSizeHint() const
@@ -339,10 +340,12 @@ DriveButton::DriveButton(QWidget *parent)
     setAutoDefault(false);
     fm::style::setSmall(this);  // 시안2: 작은 입체 단추
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, [this] {
+    const auto refresh = [this] {
         updateGeometry();
         update();
-    });
+    };
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, refresh);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, refresh);
 }
 
 QFont DriveButton::labelFont() const
@@ -354,7 +357,7 @@ QSize DriveButton::sizeHint() const
 {
     // 좌우 8 · 아이콘 16 · 간격 6 · 글자 · 간격 6 · 꺾쇠 10
     const int textWidth = QFontMetrics(labelFont()).horizontalAdvance(text());
-    return QSize(8 + 16 + 6 + textWidth + 6 + 10 + 8, isWatercolor(this) ? 24 : 26);
+    return QSize(8 + 16 + 6 + textWidth + 6 + 10 + 8, std::max(isWatercolor(this) ? 24 : 26, QFontMetrics(labelFont()).height() + 6));
 }
 
 QSize DriveButton::minimumSizeHint() const
@@ -398,11 +401,13 @@ BreadcrumbBar::BreadcrumbBar(QWidget *parent)
     setMouseTracking(true);
     setAccessibleName(u"경로"_s);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, [this] {
+    const auto refresh = [this] {
         updateGeometry();
         layoutCrumbs();
         update();
-    });
+    };
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, refresh);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, refresh);
 }
 
 bool BreadcrumbBar::watercolor() const
@@ -420,7 +425,8 @@ void BreadcrumbBar::setSegments(const QStringList &segments)
 
 QSize BreadcrumbBar::sizeHint() const
 {
-    return QSize(240, watercolor() ? 24 : fm::style::themeColorsFor(this).isPaperFluent() ? 28 : 26);
+    return QSize(240, std::max(watercolor() ? 24 : fm::style::themeColorsFor(this).isPaperFluent() ? 28 : 26,
+                               QFontMetrics(fm::style::pixelFont(font(), 13)).height() + 8));
 }
 
 QSize BreadcrumbBar::minimumSizeHint() const
@@ -443,8 +449,8 @@ void BreadcrumbBar::layoutCrumbs()
     // 시안1: 꺾쇠 12 + 조각(좌우 6, 높이 26) / 시안2: 들어간 칸 안쪽 2, 조각 20 · 좌우 4
     const int pad = wc ? 4 : 6;
     const int inset = wc ? 2 : 0;
-    const int crumbHeight = wc ? 20 : 26;
     const QFont regular = fm::style::pixelFont(font(), 13);
+    const int crumbHeight = std::max(wc ? 20 : 26, QFontMetrics(regular).height() + 4);
     QFont bold = regular;
     if (!wc)
         bold.setWeight(QFont::DemiBold);
@@ -630,6 +636,7 @@ void BreadcrumbBar::startEditing()
 {
     if (!m_editor) {
         m_editor = new QLineEdit(this);
+        fm::style::bindMonoFont(m_editor);
         auto *escape = new QShortcut(QKeySequence(Qt::Key_Escape), m_editor, [this] { m_editor->hide(); });
         escape->setContext(Qt::WidgetShortcut);
         connect(m_editor, &QLineEdit::returnPressed, this, [this] {
@@ -639,7 +646,6 @@ void BreadcrumbBar::startEditing()
         });
         connect(m_editor, &QLineEdit::editingFinished, m_editor, &QWidget::hide);
     }
-    m_editor->setFont(fm::style::monoFont(12));  // 고정폭 글꼴 설정을 바꿨을 수 있어 열 때마다
     m_editor->setGeometry(rect());
     m_editor->setText(m_fullPath);
     m_editor->selectAll();
@@ -654,6 +660,7 @@ PanelStatusBar::PanelStatusBar(QWidget *parent)
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::changed, this, qOverload<>(&QWidget::update));
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, [this] { updateGeometry(); update(); });
 }
 
 void PanelStatusBar::setLeftText(const QString &text)
@@ -674,12 +681,12 @@ void PanelStatusBar::setRightText(const QString &text)
 
 QSize PanelStatusBar::sizeHint() const
 {
-    return QSize(320, 26);  // 시안1 26, 시안2 23 + 위 여백 3
+    return QSize(320, std::max(26, QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 6));  // 시안1 26, 시안2 23 + 위 여백 3
 }
 
 QSize PanelStatusBar::minimumSizeHint() const
 {
-    return QSize(80, 26);
+    return QSize(80, sizeHint().height());
 }
 
 void PanelStatusBar::paintEvent(QPaintEvent *)

@@ -28,8 +28,6 @@ namespace {
 
 constexpr int kPad = 6;
 constexpr int kGap = 4;
-constexpr int kNameLine = 16;
-constexpr int kInfoLine = 15;
 
 int nameLineCount(const ThumbnailAppearance &a)
 {
@@ -38,7 +36,7 @@ int nameLineCount(const ThumbnailAppearance &a)
 
 int captionHeight(const ThumbnailAppearance &a)
 {
-    return 1 + nameLineCount(a) * kNameLine + (a.info == ThumbnailAppearance::Info::None ? 0 : 1 + kInfoLine) + (a.secondaryLine ? 2 + kInfoLine : 0) + 2;
+    return 1 + nameLineCount(a) * a.nameHeight + (a.info == ThumbnailAppearance::Info::None ? 0 : 1 + a.infoHeight) + (a.secondaryLine ? 2 + a.infoHeight : 0) + 2;
 }
 
 QRectF fitRect(const QRectF &box, qreal aspect)
@@ -105,6 +103,17 @@ QStringList wrapName(const QString &name, const QFont &font, int width, int maxL
 
 } // namespace
 
+QFont measureCaption(ThumbnailAppearance &a, const QFont &listFont, int basePx)
+{
+    // 목록 21 px 또는 화면 15 px일 때 같은 시안 크기다.
+    const qreal px = listFont.pointSizeF() > 0 ? listFont.pointSizeF() / 0.75 : listFont.pixelSize();
+    a.captionScale = px / basePx;
+    const auto name = fm::style::pixelFontExact(listFont, 12.5 * a.captionScale);
+    a.nameHeight = std::max(16, QFontMetrics(name).height());
+    a.infoHeight = std::max(15, QFontMetrics(fm::style::pixelFontExact(listFont, 11.5 * a.captionScale)).height());
+    return name;
+}
+
 int tileHeight(const ThumbnailAppearance &a)
 {
     return kPad + a.size + kGap + captionHeight(a) + kPad;
@@ -128,7 +137,7 @@ void paintSectionHeader(QPainter *p, const QRect &rect, const QModelIndex &index
     if (collapsed) arrow << QPointF(cx - 2.5, cy - 5) << QPointF(cx + 3.5, cy) << QPointF(cx - 2.5, cy + 5);
     else arrow << QPointF(cx - 5, cy - 2.5) << QPointF(cx + 5, cy - 2.5) << QPointF(cx, cy + 3.5);
     p->setPen(Qt::NoPen); p->setBrush(tc[Token::Fg3]); p->drawPolygon(arrow);
-    QFont titleFont = fm::style::pixelFont(baseFont, 12.5, QFont::DemiBold);
+    QFont titleFont = fm::style::pixelFontExact(baseFont, 12.5, QFont::DemiBold);
     p->setFont(titleFont); p->setPen(tc[Token::Fg]);
     const QRect text = line.adjusted(24, 0, -6, 0);
     p->drawText(text, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(titleFont).elidedText(index.data(FullNameRole).toString(), Qt::ElideMiddle, text.width()));
@@ -327,7 +336,7 @@ void paintTile(QPainter *p, const QRect &rect, const QModelIndex &index, const T
         p->setBrush(tc[Token::Grid]);
         p->drawRoundedRect(r, wc ? 0 : 4, wc ? 0 : 4);
         const bool label = ts >= 96;
-        const QFont small = fm::style::pixelFont(baseFont, 11);
+        const QFont small = fm::style::pixelFontExact(baseFont, 11);
         const qreal spinnerTop = r.center().y() - (label ? (18 + 4 + 14) / 2.0 : 9);
         p->setPen(QPen(tc[Token::Fg3], 2, Qt::SolidLine, Qt::RoundCap));
         p->setBrush(Qt::NoBrush);
@@ -354,12 +363,13 @@ void paintTile(QPainter *p, const QRect &rect, const QModelIndex &index, const T
     }
     p->restore();
 
-    // 배지: 그림 오른쪽 아래 3 px, 높이 15, 좌우 4, 모서리 3, rgba(0,0,0,.66), 흰 고정폭 10 px — 보통 크기 이상
+    // 배지: 그림 오른쪽 아래 3 px, 높이 최소 15, 좌우 4, 흰 고정폭 역할 글꼴 — 보통 크기 이상
     const QString badge = index.data(BadgeRole).toString();
     if (a.badges && ts >= 96 && !badge.isEmpty() && !artRect.isNull()) {
-        const QFont font = fm::style::monoFont(10);
+        const QFont font = fm::style::badgeFont(10);
+        const int bh = std::max(15, QFontMetrics(font).height() + 1);
         const int bw = QFontMetrics(font).horizontalAdvance(badge) + 8;
-        const QRectF br(artRect.right() - 3 - bw, artRect.bottom() - 3 - 15, bw, 15);
+        const QRectF br(artRect.right() - 3 - bw, artRect.bottom() - 3 - bh, bw, bh);
         p->setPen(Qt::NoPen);
         p->setBrush(QColor(0, 0, 0, 168));
         p->drawRoundedRect(br, wc ? 0 : 3, wc ? 0 : 3);
@@ -392,7 +402,7 @@ void paintTile(QPainter *p, const QRect &rect, const QModelIndex &index, const T
         if (Foreground && Foreground->isValid()) nameColor = *Foreground;
     }
     const bool bold = (!wc && s.marked && a.boldSelection) || Group.bold;
-    QFont nameFont = fm::style::pixelFont(baseFont, 12.5, bold ? QFont::DemiBold : QFont::Normal);
+    QFont nameFont = fm::style::pixelFontExact(baseFont, 12.5 * a.captionScale, bold ? QFont::DemiBold : QFont::Normal);
     nameFont.setItalic(Group.italic); nameFont.setUnderline(Group.underline); nameFont.setStrikeOut(Group.strike);
     const int textWidth = caption.width() - 8;
     const QStringList lines = wrapName(index.data(FullNameRole).toString(), nameFont, textWidth, a.nameLines);
@@ -403,7 +413,7 @@ void paintTile(QPainter *p, const QRect &rect, const QModelIndex &index, const T
     const auto Highlights = index.data(SearchHighlightRole).toList();
     int NameOffset = 0;
     for (int i = 0; i < lines.size() && i < maxLines; ++i) {
-        const QRect TextRect(caption.left() + 4, y, textWidth, kNameLine);
+        const QRect TextRect(caption.left() + 4, y, textWidth, a.nameHeight);
         if (Highlights.isEmpty()) p->drawText(TextRect, Qt::AlignHCenter | Qt::AlignVCenter, lines.at(i));
         else {
             QTextLayout Layout(lines.at(i), nameFont);
@@ -419,32 +429,32 @@ void paintTile(QPainter *p, const QRect &rect, const QModelIndex &index, const T
             }
             Layout.setFormats(Formats); Layout.beginLayout(); auto Line = Layout.createLine();
             if (Line.isValid()) Line.setLineWidth(textWidth); Layout.endLayout();
-            if (Line.isValid()) Layout.draw(p, QPointF(TextRect.left() + (textWidth - Line.naturalTextWidth()) / 2, y + (kNameLine - Line.height()) / 2));
+            if (Line.isValid()) Layout.draw(p, QPointF(TextRect.left() + (textWidth - Line.naturalTextWidth()) / 2, y + (a.nameHeight - Line.height()) / 2));
         }
         NameOffset += int(lines.at(i).size());
-        y += kNameLine;
+        y += a.nameHeight;
     }
     const QString info = infoText(index, a.info);
     if (!info.isEmpty()) {
-        const QFont infoFont = fm::style::withTabularNumbers(fm::style::pixelFont(baseFont, 11.5));
+        const QFont infoFont = fm::style::withTabularNumbers(fm::style::pixelFontExact(baseFont, 11.5 * a.captionScale));
         p->setFont(infoFont);
         p->setPen(infoColor);
-        const int infoTop = caption.top() + 1 + std::min<int>(int(lines.size()), maxLines) * kNameLine + 1;
-        p->drawText(QRect(caption.left() + 4, infoTop, textWidth, kInfoLine), Qt::AlignHCenter | Qt::AlignVCenter,
+        const int infoTop = caption.top() + 1 + std::min<int>(int(lines.size()), maxLines) * a.nameHeight + 1;
+        p->drawText(QRect(caption.left() + 4, infoTop, textWidth, a.infoHeight), Qt::AlignHCenter | Qt::AlignVCenter,
                     QFontMetrics(infoFont).elidedText(info, Qt::ElideRight, textWidth));
     }
     // 보조 글자(예: 평면 보기의 상대 폴더): 이름 · 정보 아래에 둥근 칩으로 그린다. 긴 경로는 가운데를 줄인다.
     const QString secondary = a.secondaryLine ? index.data(SecondaryTextRole).toString() : QString();
     if (!secondary.isEmpty()) {
-        const QFont chipFont = fm::style::pixelFont(baseFont, 11);
+        const QFont chipFont = fm::style::pixelFontExact(baseFont, 11 * a.captionScale);
         const QFontMetrics chipMetrics(chipFont);
-        const int infoLines = info.isEmpty() ? 0 : 1 + kInfoLine;
-        const int chipTop = caption.top() + 1 + std::min<int>(int(lines.size()), maxLines) * kNameLine + infoLines + 2;
+        const int infoLines = info.isEmpty() ? 0 : 1 + a.infoHeight;
+        const int chipTop = caption.top() + 1 + std::min<int>(int(lines.size()), maxLines) * a.nameHeight + infoLines + 2;
         const QString shown = chipMetrics.elidedText(secondary, Qt::ElideMiddle, textWidth - 10);
         const int chipWidth = std::min(textWidth, chipMetrics.horizontalAdvance(shown) + 10);
-        const QRectF chip(caption.left() + 4 + (textWidth - chipWidth) / 2.0, chipTop, chipWidth, kInfoLine);
+        const QRectF chip(caption.left() + 4 + (textWidth - chipWidth) / 2.0, chipTop, chipWidth, a.infoHeight);
         QColor chipFill = infoColor; chipFill.setAlphaF(0.14);
-        p->setPen(Qt::NoPen); p->setBrush(chipFill); p->drawRoundedRect(chip, kInfoLine / 2.0, kInfoLine / 2.0);
+        p->setPen(Qt::NoPen); p->setBrush(chipFill); p->drawRoundedRect(chip, a.infoHeight / 2.0, a.infoHeight / 2.0);
         p->setFont(chipFont); p->setPen(infoColor);
         p->drawText(chip, Qt::AlignCenter, shown);
     }

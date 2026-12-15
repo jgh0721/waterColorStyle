@@ -1,4 +1,4 @@
-#include "fmdialogs/FileOpDialogs.h"
+﻿#include "fmdialogs/FileOpDialogs.h"
 
 #include "ui_CopyDialog.h"
 #include "ui_DeleteDialog.h"
@@ -173,7 +173,9 @@ MoveRenameDialog::MoveRenameDialog(const FileOpContext &context, bool moveMode, 
     const QString full = joinPath(m_context.sourceDir, original);
     ui->header->setSubtitle(tr("원본 · %1").arg(full));
     ui->header->setToolTip(full);
-    ui->previewName->setFont(fm::style::pixelFont(font(), 13, QFont::DemiBold));
+    const auto refreshFont = [this] { ui->previewName->setFont(fm::style::pixelFont(font(), 13, QFont::DemiBold)); };
+    refreshFont();
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, refreshFont);
     ui->previewDir->setElideMode(Qt::ElideMiddle);
     ui->recentBar->setTargets(m_context.recentTargets);
     connect(ui->recentBar, &fm::ui::RecentTargetsBar::targetActivated, this, [this](int, const QString &path) {

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "fmfilelist/FileRoles.h"
 #include "fmfilelist/ListAppearance.h"
@@ -24,6 +24,9 @@ struct TileState
     bool active = false;
     bool cursor = false;
 };
+
+/// 실제 목록과 설정 미리보기의 줄바꿈 · 타일 높이에 같은 글꼴을 쓴다.
+QFont measureCaption(ThumbnailAppearance &appearance, const QFont &listFont, int basePx = 21);
 
 /// 타일 높이 — 6 + 크기 + 4 + (1 + 이름 줄 × 16 + [1 + 15] + 2) + 6. 96 · 이름 2줄 · 정보 있음 = 163.
 /// 이름 줄 수 "전체"(0)는 3줄로 잡는다(균일 높이).

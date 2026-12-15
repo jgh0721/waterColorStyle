@@ -1,4 +1,4 @@
-#include "fmwidgets/SettingsWidgets.h"
+﻿#include "fmwidgets/SettingsWidgets.h"
 
 #include "fmwidgets/Label.h"
 
@@ -25,6 +25,7 @@
 #include <QStyleOptionFocusRect>
 #include <QStylePainter>
 #include <QToolButton>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 
@@ -34,6 +35,152 @@ namespace fm::ui {
 
 namespace fs = fm::style;
 using T = fs::Token;
+
+QSize SettingsDelegate::sizeHint(const QStyleOptionViewItem &o, const QModelIndex &i) const
+{
+    const bool heading = i.data(Heading).toBool();
+    if (mode_ == Results) {
+        const int line = QFontMetrics(fs::pixelFont(o.font, 12)).height();
+        return {1, heading ? qMax(36, line + 8) : qMax(48, o.fontMetrics.height() + qMax(26, line + 9)) + (i.data(Last).toBool() ? 10 : 0)};
+    }
+    const QFontMetrics small(fs::pixelFont(o.font, 12, QFont::DemiBold));
+    return {o.fontMetrics.horizontalAdvance(i.data().toString()) + 66,
+            heading ? small.height() + (i.row() ? 13 : 7) : qMax(32, o.fontMetrics.height() + 12)};
+}
+
+void SettingsDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const
+{
+    const auto &tc = fs::ThemeManager::instance().colors();
+    const bool heading = i.data(Heading).toBool(), selected = !heading && (o.state & QStyle::State_Selected);
+    const auto text = i.data().toString();
+    auto r = o.rect;
+    p->save();
+    p->setClipRect(r, Qt::IntersectClip);
+    p->setRenderHint(QPainter::Antialiasing);
+    if (mode_ == Navigation) {
+        if (!heading) {
+            auto background = o;
+            initStyleOption(&background, i);
+            background.text.clear();
+            o.widget->style()->drawControl(QStyle::CE_ItemViewItem, &background, p, o.widget);
+        } else {
+            r.adjust(0, i.row() ? 10 : 4, 0, -3);
+        }
+        p->setFont(heading ? fs::pixelFont(o.font, 12, QFont::DemiBold) : o.font);
+        p->setPen(tc[heading ? T::Fg3 : selected ? T::AccentFg : T::Fg]);
+        p->drawText(r.adjusted(heading ? 8 : 20, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
+        const auto count = i.data(Count).toString();
+        if (!count.isEmpty()) {
+            p->setFont(fs::pixelFont(o.font, heading ? 12 : 11.5));
+            const int w = qMax(22, p->fontMetrics().horizontalAdvance(count) + 12);
+            const int h = qMax(19, p->fontMetrics().height() + 2);
+            const QRect badge(r.right() - w - 6, r.center().y() - h / 2, w, h);
+            if (!heading) {
+                p->setPen(Qt::NoPen);
+                p->setBrush(tc[selected ? T::Accent : T::Grid]);
+                p->drawRoundedRect(badge, 9, 9);
+            }
+            p->setPen(tc[heading ? T::Fg3 : selected ? T::OnAccent : T::Fg2]);
+            p->drawText(badge, Qt::AlignCenter, count);
+        }
+    } else {
+        const bool last = i.data(Last).toBool();
+        if (last) r.adjust(0, 0, 0, -10);
+        p->fillRect(r, tc[heading ? T::Head : selected ? T::AccentSoft : (o.state & QStyle::State_MouseOver) ? T::Alt : T::Surface]);
+        p->setPen(tc[T::Line]);
+        p->drawRect(r.adjusted(0, 0, -1, last ? -1 : 0));
+        if (selected) p->fillRect(r.left(), r.top(), 3, r.height(), tc[T::Accent]);
+        r.adjust(14, 0, -14, 0);
+        const auto path = i.data(Path).toString();
+        if (heading) {
+            p->setFont(fs::pixelFont(o.font, 12.5, QFont::DemiBold));
+            p->setPen(tc[T::Fg2]);
+            p->drawText(r, Qt::AlignVCenter | Qt::AlignLeft, text);
+            r.setLeft(r.left() + p->fontMetrics().horizontalAdvance(text) + 12);
+            p->setFont(fs::pixelFont(o.font, 12));
+            p->setPen(tc[T::Fg3]);
+            p->drawText(r, Qt::AlignVCenter | Qt::AlignLeft, path);
+            p->setPen(tc[T::AccentFg]);
+            p->drawText(r, Qt::AlignVCenter | Qt::AlignRight, i.data(Link).toString());
+        } else {
+            const auto reason = i.data(Reason).toString();
+            if (!reason.isEmpty()) {
+                const int width = qMin(r.width() / 2, chipSize(reason).width());
+                const int h = chipSize(reason).height();
+                const QRect badge(r.right() - width, r.center().y() - h / 2, width, h);
+                const QFontMetrics fm(fs::pixelFont(o.font, 11.5));
+                paintChip(p, badge, fm.elidedText(reason, Qt::ElideRight, width - 16), ChipKind::Link, tc, 10, 11.5, false);
+                r.setRight(badge.left() - 10);
+            }
+            p->setFont(o.font);
+            const auto name = p->fontMetrics().elidedText(text, Qt::ElideRight, r.width());
+            const int start = i.data(MatchStart).toInt(), len = i.data(MatchLength).toInt();
+            const auto top = r.adjusted(0, 0, 0, -QFontMetrics(fs::pixelFont(o.font, 12)).height());
+            p->setPen(tc[T::Fg]);
+            p->drawText(top, Qt::AlignLeft | Qt::AlignVCenter, name);
+            if (len && start >= 0 && start < name.size()) {
+                const auto match = name.mid(start, len);
+                const auto x = top.x() + p->fontMetrics().horizontalAdvance(name.left(start));
+                const QRect mark(x, top.center().y() - p->fontMetrics().height() / 2, p->fontMetrics().horizontalAdvance(match), p->fontMetrics().height() + 1);
+                p->fillRect(mark, tc[T::Accent]);
+                p->setPen(tc[T::OnAccent]);
+                p->drawText(mark, Qt::AlignLeft | Qt::AlignVCenter, match);
+            }
+            p->setFont(fs::pixelFont(o.font, 12));
+            p->setPen(tc[T::Fg3]);
+            p->drawText(r.adjusted(0, o.fontMetrics.height() + 1, 0, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                        p->fontMetrics().elidedText(path, Qt::ElideRight, r.width()));
+        }
+    }
+    p->restore();
+}
+
+namespace {
+class Highlight final : public QWidget
+{
+public:
+    explicit Highlight(QWidget *target) : QWidget(target)
+    {
+        setObjectName("fm.settings.highlight"_L1);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setGeometry(target->rect());
+        target->installEventFilter(this);
+        auto *fade = new QVariantAnimation(this);
+        fade->setStartValue(1.0);
+        fade->setKeyValueAt(0.35, 1.0);
+        fade->setEndValue(0.0);
+        fade->setDuration(2000);
+        connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) { opacity_ = v.toDouble(); update(); });
+        connect(fade, &QVariantAnimation::finished, this, &QObject::deleteLater);
+        show();
+        fade->start();
+    }
+protected:
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize) setGeometry(parentWidget()->rect());
+        if (event->type() == QEvent::Hide) { hide(); deleteLater(); }
+        return false;
+    }
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setOpacity(opacity_);
+        p.setPen(QPen(fs::ThemeManager::instance().colors()[T::Accent], 2));
+        p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 5, 5);
+    }
+private:
+    qreal opacity_ = 1;
+};
+}
+
+void highlightSetting(QWidget *target)
+{
+    if (target) new Highlight(target);
+}
+
 
 namespace {
 
@@ -68,7 +215,7 @@ bool showMnemonic(const QWidget *w)
 QSize chipSize(const QString &text, qreal px, int padX, int height)
 {
     const QFontMetricsF fm(fs::pixelFont(QFont(), px, QFont::DemiBold));
-    return QSize(int(std::ceil(fm.horizontalAdvance(text))) + 2 * padX, height);
+    return QSize(int(std::ceil(fm.horizontalAdvance(text))) + 2 * padX, qMax(height, qCeil(fm.height()) + 3));
 }
 
 void paintChip(QPainter *p, const QRectF &rect, const QString &text, ChipKind kind, const fs::ThemeColors &tc, qreal radius,
@@ -109,8 +256,8 @@ void paintChip(QPainter *p, const QRectF &rect, const QString &text, ChipKind ki
 
 QSize keyCapSize(const QString &text)
 {
-    const QFontMetricsF fm(fs::monoFont(11.5));
-    return QSize(int(std::ceil(fm.horizontalAdvance(text))) + 12, 20);
+    const QFontMetricsF fm(fs::badgeFont(11.5));
+    return QSize(int(std::ceil(fm.horizontalAdvance(text))) + 12, qMax(20, qCeil(fm.height()) + 3));
 }
 
 void paintKeyCap(QPainter *p, const QRectF &rect, const QString &text, const fs::ThemeColors &tc, bool dim, bool hot)
@@ -128,7 +275,7 @@ void paintKeyCap(QPainter *p, const QRectF &rect, const QString &text, const fs:
     p->setBrush(fill);
     p->drawRoundedRect(rect.adjusted(1, 1, -1, -2), std::max<qreal>(0, r - 1), std::max<qreal>(0, r - 1));
     p->setPen(fg);
-    p->setFont(fs::monoFont(11.5));
+    p->setFont(fs::badgeFont(11.5));
     p->drawText(rect.adjusted(0, 0, 0, -1), Qt::AlignCenter, text);
     p->restore();
 }
@@ -314,6 +461,9 @@ SearchField::SearchField(QWidget *parent)
 {
     setClearButtonEnabled(true);
     setFont(fs::pixelFont(font(), 12.5));
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] {
+        setFont(fs::pixelFont(QFont(), 12.5));
+    });
     m_icon = addAction(QIcon(), QLineEdit::LeadingPosition);
     refreshIcon();
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::changed, this, &SearchField::refreshIcon);
@@ -628,7 +778,7 @@ QString AccentPicker::currentName() const
 HexColorEdit::HexColorEdit(QWidget *parent)
     : QLineEdit(parent)
 {
-    setFont(fs::monoFont(12));
+    fs::bindMonoFont(this);
     setFixedWidth(96);
     setValidator(new QRegularExpressionValidator(QRegularExpression(u"#?[0-9A-Fa-f]{0,8}"_s), this));
     setAccessibleName(tr("16진수 색"));
@@ -818,7 +968,7 @@ void ColorPickButton::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     if (m_color) {
         paintSwatch(&p, swatch, *m_color, tc, 4);
-        p.setFont(fs::monoFont(12.5));
+        p.setFont(fs::monoFontDelta(0.5));
         p.setPen(isEnabled() ? tc[T::Fg] : tc[T::Fg3]);
         p.drawText(QRectF(swatch.right() + 8, 0, width() - swatch.right() - 30, height()), Qt::AlignLeft | Qt::AlignVCenter,
                    fs::colorHex(*m_color));

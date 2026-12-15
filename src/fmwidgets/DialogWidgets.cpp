@@ -1,4 +1,4 @@
-#include "fmwidgets/DialogWidgets.h"
+﻿#include "fmwidgets/DialogWidgets.h"
 
 #include "fmwidgets/Button.h"
 
@@ -78,7 +78,10 @@ PathEdit::PathEdit(QWidget *parent)
     layout->addWidget(m_edit, 1);
     layout->addWidget(m_recent);
     layout->addWidget(m_browse);
-    m_edit->setFont(fm::style::monoFont(13));
+    setMonospace(m_monospace);
+    connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, this, [this] {
+        setMonospace(m_monospace);
+    });
     m_edit->installEventFilter(this);
     m_recent->setGlyph(glyph::Clock);
     m_recent->setToolTip(tr("최근 대상 (Alt+↓)"));
@@ -143,7 +146,7 @@ void PathEdit::setBrowseVisible(bool visible)
 void PathEdit::setMonospace(bool on)
 {
     m_monospace = on;
-    m_edit->setFont(on ? fm::style::monoFont(13) : fm::style::pixelFont(font(), 13));
+    m_edit->setFont(on ? fm::style::monoFontDelta(1) : fm::style::pixelFont(font(), 13));
 }
 
 void PathEdit::showHistory()
@@ -155,7 +158,9 @@ void PathEdit::showHistory()
         menu.addAction(tr("최근 대상 없음"))->setEnabled(false);
     for (const QString &path : std::as_const(m_history)) {
         QAction *action = menu.addAction(folder, path);
-        action->setFont(fm::style::monoFont(12));
+        action->setFont(fm::style::monoFontDelta());
+        connect(&fm::style::ThemeManager::instance(), &fm::style::ThemeManager::fontsChanged, action,
+                [action] { action->setFont(fm::style::monoFontDelta()); });
         connect(action, &QAction::triggered, this, [this, path] {
             setPath(path);
             m_edit->setFocus();
@@ -230,7 +235,7 @@ void ChipButton::setMonospace(bool on)
 
 QFont ChipButton::labelFont() const
 {
-    return m_monospace ? fm::style::monoFont(12) : fm::style::pixelFont(font(), 12);
+    return m_monospace ? fm::style::monoFontDelta() : fm::style::pixelFont(font(), 12);
 }
 
 QSize ChipButton::sizeHint() const
@@ -416,7 +421,7 @@ void ChoiceCard::paintEvent(QPaintEvent *)
         fm::style::paintKeyChip(&p, QRectF(right, height() / 2.0 - chip.height() / 2.0 + 0.5, chip.width(), chip.height()), m_keyHint, tc);
         right -= 10;
     }
-    const QFont mono = fm::style::monoFont(12);
+    const QFont mono = fm::style::monoFontDelta();
     if (!m_detail.isEmpty()) {
         const int w = QFontMetrics(mono).horizontalAdvance(m_detail);
         p.setFont(mono);
@@ -583,7 +588,7 @@ void FolderPlanView::paintEvent(QPaintEvent *)
     const QFont status = fm::style::pixelFont(font(), 11.5);
     QFont statusBold = status;
     statusBold.setWeight(QFont::DemiBold);
-    const QFont mono = fm::style::monoFont(12);
+    const QFont mono = fm::style::monoFontDelta();
     // 들여쓰기: 첫 줄 0, 둘째 줄 18, 그다음 +22(가지 글자 칸 14 + 간격 8)
     const int rows = std::min<int>(int(m_nodes.size()), m_maxRows);
     for (int i = 0; i < rows; ++i) {
@@ -673,7 +678,7 @@ void TokenButton::setCaption(const QString &caption)
 
 QSize TokenButton::sizeHint() const
 {
-    const QFont code = fm::style::monoFont(11.5, QFont::Medium);
+    const QFont code = fm::style::monoFontDelta(-0.5, QFont::Medium);
     const QFont cap = fm::style::pixelFont(font(), 11.5);
     return QSize(4 + QFontMetrics(code).horizontalAdvance(m_token) + 5 + QFontMetrics(cap).horizontalAdvance(m_caption) + 4, 24);
 }
@@ -699,7 +704,7 @@ void TokenButton::paintEvent(QPaintEvent *)
     p.setBrush(fill);
     const qreal radius = wc ? 0 : 4;
     p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
-    const QFont code = fm::style::monoFont(11.5, QFont::Medium);
+    const QFont code = fm::style::monoFontDelta(-0.5, QFont::Medium);
     const QFont cap = fm::style::pixelFont(font(), 11.5);
     const int codeWidth = QFontMetrics(code).horizontalAdvance(m_token);
     const int capWidth = QFontMetrics(cap).horizontalAdvance(m_caption);

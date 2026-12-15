@@ -657,10 +657,17 @@ void FmStyle::polish(QWidget *widget)
     // (스타일이 준 글꼴은 fmStyledFont로 표시해 두어 디자인을 바꿀 때 다시 건다).
     if ((qobject_cast<QHeaderView *>(widget) || qobject_cast<QTabBar *>(widget))
         && (!widget->testAttribute(Qt::WA_SetFont) || boolProp(widget, props::kStyledFont))) {
-        QFont f = widget->font();
-        f.setPixelSize(12);
-        widget->setFont(f);
+        const auto apply = [widget] {
+            if (boolProp(widget, props::kStyledFont))
+                widget->setFont(pixelFont(widget->font(), 12, widget->font().weight()));
+        };
         widget->setProperty(props::kStyledFont, true);
+        apply();
+        // 디자인 재적용 시 중복 연결을 피하고 앱이 지정한 글꼴은 유지한다.
+        if (!widget->property("fmRoleFontConnected").toBool()) {
+            widget->setProperty("fmRoleFontConnected", true);
+            QObject::connect(&ThemeManager::instance(), &ThemeManager::fontsChanged, widget, apply);
+        }
     }
     polishItemView(widget);
     polishCalendarPart(widget);
@@ -1099,7 +1106,7 @@ void FmStyle::drawMenuBarItem(const QStyleOption *option, QPainter *p, const QWi
     const bool down = (mi->state & State_Sunken) && enabled;
     const QRect r = mi->rect;
     if (active || down) {
-        const int itemHeight = tc.isPaperFluent() ? kPaperMenuBarItemHeight : kMenuBarItemHeight;
+        const int itemHeight = std::max(tc.isPaperFluent() ? kPaperMenuBarItemHeight : kMenuBarItemHeight, mi->fontMetrics.height() + 4);
         QRectF bg = QRectF(r).adjusted(0, (r.height() - itemHeight) / 2.0, 0, -(r.height() - itemHeight) / 2.0);
         fillRounded(p, bg, radiusOf(tc), overlay(tc[T::Fg], down ? 0.10 : 0.06));
     }
@@ -1509,7 +1516,7 @@ void FmStyle::drawTitleBar(const QStyleOptionComplex *option, QPainter *p, const
         const QRect label = proxy()->subControlRect(CC_TitleBar, tb, SC_TitleBarLabel, w);
         p->save();
         QFont f = p->font();
-        f.setPixelSize(12);
+        f = pixelFont(f, 12);
         f.setWeight(wash ? QFont::DemiBold : QFont::Normal);
         p->setFont(f);
         p->setPen(wash ? x.titleFg : active ? tc[T::Fg] : tc[T::Fg3]);
@@ -1602,7 +1609,7 @@ void FmStyle::drawDockTitle(const QStyleOption *option, QPainter *p, const QWidg
         p->fillRect(QRect(r.left(), r.top(), r.width(), 2), tc[T::Accent]);
     if (!dw->title.isEmpty() && text.width() > 0) {
         QFont f = p->font();
-        f.setPixelSize(12);
+        f = pixelFont(f, 12);
         f.setWeight(QFont::DemiBold);
         p->setFont(f);
         p->setPen(!(dw->state & State_Enabled) ? tc[T::Fg3] : active ? tc[T::Fg] : tc[T::Fg2]);
@@ -2333,12 +2340,13 @@ void FmStyle::drawComplexControl(ComplexControl control, const QStyleOptionCompl
             QPainterPath clip;
             clip.addRoundedRect(card, kPaperCardRadius, kPaperCardRadius);
             p->setClipPath(clip);
-            const QRectF band(card.left(), card.top(), card.width(), kPaperCardHeader);
+            const int bandHeight = std::max(kPaperCardHeader, gb->fontMetrics.height() + 4);
+            const QRectF band(card.left(), card.top(), card.width(), bandHeight);
             QLinearGradient wash(band.topLeft(), band.bottomLeft());
             wash.setColorAt(0, tc[T::Alt]);
             wash.setColorAt(1, tc[T::Surface]);
             p->fillRect(band, wash);
-            p->fillRect(QRectF(card.left(), card.top() + kPaperCardHeader - 1, card.width(), 1), tc[T::Grid]);
+            p->fillRect(QRectF(card.left(), card.top() + bandHeight - 1, card.width(), 1), tc[T::Grid]);
             p->restore();
             strokeRounded(p, card, kPaperCardRadius, tc[T::Line]);
             const QRect lr = proxy()->subControlRect(CC_GroupBox, gb, SC_GroupBoxLabel, w);
@@ -2347,7 +2355,7 @@ void FmStyle::drawComplexControl(ComplexControl control, const QStyleOptionCompl
                 flags |= Qt::TextHideMnemonic;
             p->save();
             QFont f = p->font();
-            f.setPixelSize(13);
+            f = pixelFont(f, 13);
             f.setWeight(QFont::DemiBold);
             p->setFont(f);
             p->setPen((gb->state & State_Enabled) ? tc[T::Fg] : tc[T::Fg3]);
@@ -2614,19 +2622,20 @@ QRect FmStyle::subControlRect(ComplexControl control, const QStyleOptionComplex 
     case CC_GroupBox:
         if (const auto *gb = qstyleoption_cast<const QStyleOptionGroupBox *>(option); gb && paperTitledGroup(gb, colors(w))) {
             const QRect r = gb->rect;
+            const int bandHeight = std::max(kPaperCardHeader, gb->fontMetrics.height() + 4);
             switch (sc) {
             case SC_GroupBoxCheckBox:
             case SC_GroupBoxLabel: {
                 // 띠 안 왼쪽 14, 세로 가운데. 굵은 13 px 제목이 들어가도록 글자 여유 16
                 QStyleOptionGroupBox band = *gb;
                 const int lineHeight = gb->fontMetrics.height();
-                band.rect = QRect(r.left() + 14, r.top() + (kPaperCardHeader - lineHeight) / 2, r.width() - 28, lineHeight);
+                band.rect = QRect(r.left() + 14, r.top() + (bandHeight - lineHeight) / 2, r.width() - 28, lineHeight);
                 return groupBoxTitleRect(&band, sc, kIndicator, 8, 16);
             }
             case SC_GroupBoxFrame:
                 return r;
             case SC_GroupBoxContents:
-                return r.adjusted(1, kPaperCardHeader, -1, -1);
+                return r.adjusted(1, bandHeight, -1, -1);
             default:
                 break;
             }
@@ -2791,7 +2800,7 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
     case CT_TabBarTab:
         if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
             // 선택 탭의 굵은 글자 여유 6. 세로 탭은 가로 · 세로가 바뀐다.
-            const int height = paper() ? kPaperTabHeight : kTabHeight;
+            const int height = std::max(paper() ? kPaperTabHeight : kTabHeight, tab->fontMetrics.height() + 8);
             if (isVerticalTab(tabSide(tab->shape)))
                 return QSize(height, cs.height() + 6);
             // 시안3 파일 패널 탭은 오른쪽에 탭 사이 틈 2를 품는다(마지막 탭 뒤 틈 + 줄 간격 2 = 새 탭 단추까지 4).
@@ -2802,7 +2811,7 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
         QSize s = QProxyStyle::sizeFromContents(type, option, cs, w);
         if (const auto *h = qstyleoption_cast<const QStyleOptionHeader *>(option);
             h && h->orientation == Qt::Horizontal)
-            s.setHeight(flatHeader(w) ? kHeaderHeightFlat : paper() ? kPaperHeaderHeight : kHeaderHeight);
+            s.setHeight(std::max(flatHeader(w) ? kHeaderHeightFlat : paper() ? kPaperHeaderHeight : kHeaderHeight, h->fontMetrics.height() + 4));
         return s;
     }
     case CT_ItemViewItem: {
@@ -2823,12 +2832,12 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
             if (mi->text.contains(u'\t') || mi->reservedShortcutWidth > 0)
                 width += 28;
             const int custom = intProp(w, props::kMenuItemHeight);  // fm::ui::Menu::setItemHeight
-            return QSize(width, custom > 0 ? custom : kMenuItemHeight);
+            return QSize(width, std::max(custom > 0 ? custom : kMenuItemHeight, mi->fontMetrics.height() + 6));
         }
         break;
     case CT_MenuBarItem:
         return QSize(menuBarItemContents(qstyleoption_cast<const QStyleOptionMenuItem *>(option), cs).width() + 20,
-                     paper() ? kPaperMenuBarItemHeight : kMenuBarItemHeight);
+                     std::max(paper() ? kPaperMenuBarItemHeight : kMenuBarItemHeight, option->fontMetrics.height() + 4));
 
     case CT_ProgressBar:
         if (const auto *pb = qstyleoption_cast<const QStyleOptionProgressBar *>(option)) {

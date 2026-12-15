@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // 설정 창 부품(docs/specs/04 §3.4 · 05 §3.4) — 두 디자인에서 치수는 같고 색 · 모서리는 테마를 따른다.
 //   SettingRow       설정 행(이름 · 설명 · 기본값과 다름 점 · 오른쪽 컨트롤) — .ui에서 자식 위젯을 오른쪽 칸으로 옮겨 담는 컨테이너
@@ -20,6 +20,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QWidget>
+#include <QStyledItemDelegate>
 
 #include <optional>
 
@@ -30,6 +31,22 @@ class QLabel;
 namespace fm::ui {
 
 class Label;
+
+// 두 목록은 같은 정보 역할을 쓰고 바탕과 치수만 다르다. UserRole은 호출자가 대상 식별자로 쓴다.
+class SettingsDelegate final : public QStyledItemDelegate
+{
+public:
+    enum Mode { Navigation, Results };
+    enum Role { Heading = Qt::UserRole + 1, Count, Path, Reason, MatchStart, MatchLength, Link, Last };
+    explicit SettingsDelegate(Mode mode, QObject *parent) : QStyledItemDelegate(parent), mode_(mode) {}
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override;
+    void paint(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const override;
+private:
+    Mode mode_;
+};
+
+// 자식으로 두면 스크롤과 클리핑이 대상을 그대로 따른다.
+void highlightSetting(QWidget *target);
 
 // ------------------------------------------------------------------------------------- 그리기 도우미
 

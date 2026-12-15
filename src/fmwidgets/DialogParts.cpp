@@ -1,4 +1,4 @@
-// 대화상자 공통 부품 — DialogFooter · KeyChip · Tag · Banner · setupDialogChrome (시안1 · 시안2 공통).
+﻿// 대화상자 공통 부품 — DialogFooter · KeyChip · Tag · Banner · setupDialogChrome (시안1 · 시안2 공통).
 
 #include "fmwidgets/Banner.h"
 #include "fmwidgets/Button.h"
@@ -211,6 +211,10 @@ Banner::Banner(Tone tone, glyph::Glyph glyph, const QString &text, QWidget *pare
     m_detail->setWordWrap(true);
     m_detail->setTextFormat(Qt::PlainText);
     m_detail->setFont(fs::pixelFont(QFont(), 11.5));
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] {
+        m_label->setFont(fs::pixelFont(QFont(), 12.5));
+        m_detail->setFont(fs::pixelFont(QFont(), 11.5));
+    });
     m_detail->hide();
     column->addWidget(m_detail);
     m_actions = new QWidget(this);

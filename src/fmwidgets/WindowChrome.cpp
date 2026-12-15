@@ -152,7 +152,7 @@ void WindowChrome::paintEvent(QPaintEvent*)
         Painter.fillRect(rect(), Wash);
         auto Fg = Paper.titleFg; if (!Active) Fg.setAlphaF(0.85f);
         fm::style::paintGlyph(&Painter, fm::style::Glyph::App, QRectF(12, (height() - 16) / 2.0, 16, 16), Fg);
-        auto TitleFont = font(); TitleFont.setPixelSize(12); TitleFont.setWeight(QFont::DemiBold); Painter.setFont(TitleFont); Painter.setPen(Fg);
+        const auto TitleFont = fm::style::pixelFont(font(), 12, QFont::DemiBold); Painter.setFont(TitleFont); Painter.setPen(Fg);
         const QRect Text(38, 0, std::max(0, width() - (38 + layout()->minimumSize().width() + 8)), height());
         Painter.drawText(Text, Qt::AlignVCenter, Painter.fontMetrics().elidedText(window_ ? window_->windowTitle() : QString{}, Qt::ElideMiddle, Text.width()));
         return;

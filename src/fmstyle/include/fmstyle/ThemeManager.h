@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "fmstyle/ColorScheme.h"
 #include "fmstyle/ThemeColors.h"
@@ -74,6 +74,10 @@ public:
     bool alwaysShowMnemonics() const noexcept { return m_alwaysMnemonics; }
     void setAlwaysShowMnemonics(bool on);
 
+    int uiFontPx() const noexcept { return m_uiPx; }
+    qreal uiScale() const noexcept { return m_uiPx / 15.0; }
+    void setUiFontPx(int px);
+
     /// 고정폭 글꼴(설정 › 일반 · 모양) — monoFont()가 이 글꼴을 먼저 쓰고, 명령줄 · 식 입력은 이 크기(px)를 쓴다.
     /// 바꾸면 fontsChanged — 이미 만든 입력 칸은 받는 쪽이 다시 넣는다(그리기 때 고르는 곳은 다시 그리면 된다).
     QString monoFontFamily() const { return m_monoFamily; }
@@ -127,6 +131,7 @@ private:
     bool m_coloredTitleBar = true;
     bool m_alwaysMnemonics = false;
     QString m_monoFamily = QStringLiteral("Cascadia Mono");
+    int m_uiPx = 15;
     int m_monoPx = 12;
     bool m_installed = false;
     QString m_schemeId = QStringLiteral("builtin");

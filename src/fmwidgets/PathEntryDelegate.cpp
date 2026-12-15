@@ -32,7 +32,7 @@ void PathEntryDelegate::paint(QPainter* Painter, const QStyleOptionViewItem& Opt
     TextRect.setHeight(Content.height() / 2);
     const bool Selected = Item.state.testFlag(QStyle::State_Selected);
     Painter->setPen(Selected ? Item.palette.highlightedText().color() : Item.palette.text().color());
-    Painter->setFont(fm::style::monoFont(12));
+    Painter->setFont(fm::style::monoFontDelta());
     Painter->drawText(TextRect, Qt::AlignVCenter | Qt::AlignLeading, QFontMetrics(Painter->font()).elidedText(Raw, Qt::ElideMiddle, TextRect.width()));
     auto DetailRect = Content; DetailRect.setTop(TextRect.bottom() + 1);
     const auto Warning = Index.data(PathWarningRole).toString();

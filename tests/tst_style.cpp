@@ -2,6 +2,12 @@
 // 도구 단추 메뉴(분할 칸 폭 · 드롭다운 꺾쇠 자리 · 누름 단추 폭은 그대로), 그룹 상자 제목 정렬 · 납작, 콤보 펼친 목록.
 
 #include <fmstyle/FmStyle.h>
+#include <fmwidgets/SettingsWidgets.h>
+#include <QListWidget>
+#include <fmwidgets/HexBufferEditor.h>
+#include <fmwidgets/DialogWidgets.h>
+#include <fmwidgets/ValueInputs.h>
+#include <fmstyle/StylePaint.h>
 #include <fmstyle/Glyphs.h>
 #include <fmstyle/PaperFluentStyle.h>
 #include <fmstyle/StyleProps.h>
@@ -9,6 +15,9 @@
 #include <fmwidgets/Button.h>
 #include <fmwidgets/FindBox.h>
 #include <fmwidgets/PanelTabStrip.h>
+#include <fmwidgets/CommandLine.h>
+#include <fmwidgets/FunctionKeyBar.h>
+#include <QSignalSpy>
 
 #include <QApplication>
 #include <QComboBox>
@@ -113,6 +122,97 @@ private Q_SLOTS:
     }
     void cleanup() { fs::ThemeManager::instance().setDesign(fs::Design::Standard); }
 
+    void settingsNavigation()
+    {
+        Host host;
+        auto *list = host.add(new QListWidget);
+        using D = fm::ui::SettingsDelegate;
+        list->setItemDelegate(new D(D::Navigation, list));
+        auto *group = new QListWidgetItem(u"설정"_s, list);
+        group->setData(D::Heading, true);
+        auto *row = new QListWidgetItem(u"항목"_s, list);
+        row->setData(D::Count, 3);
+        host.show();
+        QVERIFY(list->sizeHintForRow(1) >= 32);
+        list->setItemDelegate(new D(D::Results, list));
+        row->setData(D::Reason, u"설명"_s);
+        QVERIFY(list->sizeHintForRow(1) >= 48);
+        QVERIFY(!shot(list).isNull());
+        fm::ui::highlightSetting(list);
+        QPointer<QWidget> frame = list->findChild<QWidget *>(u"fm.settings.highlight"_s);
+        QVERIFY(frame && frame->testAttribute(Qt::WA_TransparentForMouseEvents));
+        host.window.resize(400, 300);
+        QTRY_COMPARE(frame->geometry(), list->rect());
+        QTRY_VERIFY(frame.isNull());
+        fm::ui::highlightSetting(list);
+        list->hide();
+        QTRY_VERIFY(!list->findChild<QWidget *>(u"fm.settings.highlight"_s));
+    }
+
+    void roleFonts()
+    {
+        auto& Manager = fs::ThemeManager::instance();
+        Manager.setDesign(fs::Design::PaperFluent);
+        const auto Restore = qScopeGuard([&] { Manager.setUiFontPx(15); });
+        QSignalSpy Changed(&Manager, &fs::ThemeManager::fontsChanged);
+        QCOMPARE(Manager.uiScale(), 1.0);
+        const auto Base = QFont(u"Malgun Gothic"_s);
+        QCOMPARE(fs::pixelFont(Base, 12).pointSizeF(), 9.0);
+        for (const auto Px : {10.0, 11.0, 11.5}) {
+            QCOMPARE(fs::badgeFont(Px).pointSizeF(), Px * 0.75);
+            QCOMPARE(fs::badgeFont(Px).families().first(), Manager.monoFontFamily());
+        }
+        const auto Tag = fs::pixelFont(Base, 11.5, QFont::DemiBold);
+        QCOMPARE(Tag.family(), Base.family());
+        QCOMPARE(Tag.pointSizeF(), 11.5 * 0.75);
+        const auto Text = u"선택지 · 글꼴"_s;
+        QCOMPARE(fs::tagSize(Text, fs::Tone::Info, false, false).width(),
+                 qCeil(QFontMetricsF(fs::pixelFont(QFont(), 11.5, QFont::DemiBold)).horizontalAdvance(Text)) + 16);
+        fm::ui::PanelTabStrip Tabs;
+        fm::ui::CommandLine Command;
+        fm::ui::FunctionKeyBar Keys;
+        auto *Button = Keys.addKey(u"F1"_s, u"도움말"_s);
+        QCOMPARE(Tabs.height(), 32);
+        QCOMPARE(Command.height(), 36);
+        QCOMPARE(Keys.height(), 38);
+        QCOMPARE(Button->height(), 26);
+        Manager.setUiFontPx(18);
+        Manager.setUiFontPx(18);
+        QCOMPARE(Changed.count(), 1);
+        QCOMPARE(Manager.uiScale(), 1.2);
+        QCOMPARE(fs::pixelFont(Base, 12).pointSizeF(), 10.8);
+        QCOMPARE(fs::badgeFont().pointSizeF(), 9.9);
+        QCOMPARE(fs::pixelFontExact(Base, 12).pointSizeF(), 9.0);
+        QCOMPARE(fs::monoFont(12).pointSizeF(), 9.0);
+        Manager.setUiFontPx(32);
+        QVERIFY(Tabs.height() > 32);
+        QVERIFY(Keys.height() > 38);
+        QVERIFY(Button->height() > 26);
+    }
+
+    void liveMonoFonts()
+    {
+        auto& Manager = fs::ThemeManager::instance();
+        const auto Family = Manager.monoFontFamily();
+        const auto Size = Manager.monoFontPx();
+        const auto Restore = qScopeGuard([&] { Manager.setMonoFont(Family, Size); });
+        fm::ui::TextField Field;
+        fm::ui::PathEdit Path;
+        fm::ui::HexBufferEditor Hex;
+        Field.setMonospace(true);
+        Manager.setMonoFont(u"Consolas"_s, 36);
+        QCOMPARE(Field.font().pointSizeF(), 32 * 0.75);
+        QCOMPARE(Path.lineEdit()->font().pointSizeF(), 33 * 0.75);
+        QCOMPARE(Hex.font().pointSizeF(), 32 * 0.75);
+        Field.setMonospace(false);
+        Path.setMonospace(false);
+        Manager.setMonoFont(u"Courier New"_s, 7);
+        QCOMPARE(Hex.font().families().first(), u"Courier New"_s);
+        QCOMPARE(Hex.font().pointSizeF(), 8 * 0.75);
+        QCOMPARE(fs::monoFontDelta(0.5).pointSizeF(), 8.5 * 0.75);
+        QCOMPARE(Field.font().family(), QApplication::font().family());
+        QCOMPARE(Path.lineEdit()->font().pointSizeF(), 13 * 0.75);
+    }
     void framelessInputs_data() { addDesigns(); }
     void framelessInputs()
     {

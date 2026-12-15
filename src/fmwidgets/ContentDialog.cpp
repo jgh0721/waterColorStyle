@@ -1,4 +1,4 @@
-// 내용 대화상자 — 시안1 Windows 11 ContentDialog · 시안2 XP 대화상자.
+﻿// 내용 대화상자 — 시안1 Windows 11 ContentDialog · 시안2 XP 대화상자.
 
 #include "fmwidgets/ContentDialog.h"
 
@@ -140,6 +140,7 @@ ContentDialog::ContentDialog(QWidget *parent)
         done(None);
     });
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::changed, this, &ContentDialog::applyDesign);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, &ContentDialog::applyDesign);
     updateButtons();
     applyDesign();
 }

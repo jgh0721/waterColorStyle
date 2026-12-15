@@ -1,4 +1,4 @@
-#include "fmstyle/StylePaint.h"
+﻿#include "fmstyle/StylePaint.h"
 
 #include "ColorMath_p.h"
 #include "StyleShared_p.h"
@@ -11,6 +11,7 @@
 #include <QtMath>
 #include <QIcon>
 #include <QPainter>
+#include <QWidget>
 #include <QPainterPath>
 
 using namespace Qt::StringLiterals;
@@ -44,6 +45,16 @@ void fillShape(QPainter *p, const QRectF &r, qreal radius, const QColor &fill, c
 
 QFont pixelFont(const QFont &base, qreal px, QFont::Weight weight)
 {
+    return pixelFontExact(base, px * ThemeManager::instance().uiScale(), weight);
+}
+
+QFont badgeFont(qreal px, QFont::Weight weight)
+{
+    return monoFont(px * ThemeManager::instance().uiScale(), weight);
+}
+
+QFont pixelFontExact(const QFont &base, qreal px, QFont::Weight weight)
+{
     QFont f = base;
     f.setPointSizeF(px * 0.75);
     f.setWeight(weight);
@@ -53,7 +64,7 @@ QFont pixelFont(const QFont &base, qreal px, QFont::Weight weight)
 QFont monoFont(qreal px, QFont::Weight weight)
 {
     QFont f;
-    // 설정 › 일반 · 모양의 고정폭 글꼴을 먼저, 없으면 목업 순서(Cascadia Mono → JetBrains Mono → Consolas)
+    // 설정 › 글꼴의 고정폭 글꼴을 먼저, 없으면 목업 순서(Cascadia Mono → JetBrains Mono → Consolas)
     QStringList families{ThemeManager::instance().monoFontFamily()};
     for (const QString &fallback : {u"Cascadia Mono"_s, u"JetBrains Mono"_s, u"Consolas"_s, u"Malgun Gothic"_s}) {
         if (!families.contains(fallback))
@@ -62,7 +73,19 @@ QFont monoFont(qreal px, QFont::Weight weight)
     f.setFamilies(families);
     f.setStyleHint(QFont::Monospace);
     f.setFixedPitch(true);
-    return pixelFont(f, px, weight);
+    return pixelFontExact(f, px, weight);
+}
+
+QFont monoFontDelta(qreal delta, QFont::Weight weight)
+{
+    return monoFont(ThemeManager::instance().monoFontPx() + delta, weight);
+}
+
+void bindMonoFont(QWidget *widget, qreal delta)
+{
+    const auto apply = [widget, delta] { widget->setFont(monoFontDelta(delta)); };
+    apply();
+    QObject::connect(&ThemeManager::instance(), &ThemeManager::fontsChanged, widget, apply);
 }
 
 QFont withTabularNumbers(QFont font)
@@ -95,8 +118,8 @@ ToneColors toneColors(Tone tone, const ThemeColors &tc)
 
 QSize keyChipSize(const QString &keys)
 {
-    const QFontMetricsF fm(monoFont(11));
-    return QSize(qCeil(fm.horizontalAdvance(keys)) + 10, 18);
+    const QFontMetricsF fm(badgeFont());
+    return QSize(qCeil(fm.horizontalAdvance(keys)) + 10, std::max(18, qCeil(fm.height()) + 2));
 }
 
 void paintKeyChip(QPainter *p, const QRectF &rect, const QString &keys, const ThemeColors &tc, KeyChipLook look)
@@ -111,7 +134,7 @@ void paintKeyChip(QPainter *p, const QRectF &rect, const QString &keys, const Th
     }
     fillShape(p, rect, squareCorners(tc) ? 0.0 : 3.0, fill, border);
     p->save();
-    p->setFont(monoFont(11));
+    p->setFont(badgeFont());
     p->setPen(text);
     p->drawText(rect, Qt::AlignCenter, keys);
     p->restore();
@@ -129,7 +152,7 @@ QSize tagSize(const QString &text, Tone tone, bool compact, bool hasIcon)
     const QFontMetricsF fm(tagFont());
     const int pad = tone == Tone::Bad ? 0 : 8;
     const int icon = hasIcon ? 12 + 4 : 0;
-    return QSize(qCeil(fm.horizontalAdvance(text)) + 2 * pad + icon, compact ? 20 : 22);
+    return QSize(qCeil(fm.horizontalAdvance(text)) + 2 * pad + icon, std::max(compact ? 20 : 22, qCeil(fm.height()) + 3));
 }
 
 void paintTag(QPainter *p, const QRectF &rect, const QString &text, Tone tone, const ThemeColors &tc, bool compact,
@@ -553,7 +576,7 @@ void paintFloatingTitle(QPainter *p, const QRect &r, bool active, const ThemeCol
 QFont dockTitleFont(const QFont &base, const ThemeColors &tc)
 {
     QFont f = base;
-    f.setPixelSize(12);
+    f = pixelFont(f, 12);
     f.setWeight(tc.isWatercolor() ? QFont::Bold : QFont::DemiBold);
     return f;
 }

@@ -44,10 +44,11 @@ int layoutDescription(QPainter *painter, const QString &text, const QFont &font,
     option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     layout.setTextOption(option);
     layout.beginLayout();
+    const int lineHeight = std::max(kDescLine, QFontMetrics(font).height());
     int lines = 0;
     for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
         line.setLineWidth(std::max(1, rect.width()));
-        line.setPosition(QPointF(0, lines * kDescLine + (kDescLine - line.height()) / 2.0));
+        line.setPosition(QPointF(0, lines * lineHeight + (lineHeight - line.height()) / 2.0));
         ++lines;
     }
     layout.endLayout();
@@ -62,6 +63,7 @@ DialogHeader::DialogHeader(QWidget *parent)
     : QWidget(parent)
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] { updateGeometry(); update(); });
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::changed, this, qOverload<>(&QWidget::update));
 }
 
@@ -130,14 +132,14 @@ QFont DialogHeader::subtitleFont() const
 
 int DialogHeader::heightForWidth(int width) const
 {
-    int text = kTitleLine;
+    int text = std::max(kTitleLine, QFontMetrics(titleFont()).height());
     if (!m_subtitle.isEmpty()) {
         if (m_wrap) {
             const int w = std::max(1, width - textLeft());
             const int lines = std::max(1, layoutDescription(nullptr, m_subtitle, subtitleFont(), QRect(0, 0, w, 0)));
-            text += kDescGap + lines * kDescLine;
+            text += kDescGap + lines * std::max(kDescLine, QFontMetrics(subtitleFont()).height());
         } else {
-            text += kSubtitleGap + kSubtitleLine;
+            text += kSubtitleGap + std::max(kSubtitleLine, QFontMetrics(subtitleFont()).height());
         }
     }
     return std::max(kBadge, text);
@@ -180,7 +182,7 @@ void DialogHeader::paintEvent(QPaintEvent *)
     p.setFont(titleFont());
     p.setPen(tc[T::Fg]);
     const QFontMetrics tfm(p.font());
-    const int titleHeight = m_subtitle.isEmpty() ? kBadge : kTitleLine;
+    const int titleHeight = m_subtitle.isEmpty() ? height() : std::max(kTitleLine, tfm.height());
     const QRect titleRect(left, 0, width, titleHeight);
     if (m_titleTo.isEmpty()) {
         p.drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
@@ -203,11 +205,11 @@ void DialogHeader::paintEvent(QPaintEvent *)
     p.setFont(subtitleFont());
     p.setPen(tc[T::Fg2]);
     if (m_wrap) {
-        layoutDescription(&p, m_subtitle, p.font(), QRect(left, kTitleLine + kDescGap, width, 0));
+        layoutDescription(&p, m_subtitle, p.font(), QRect(left, titleHeight + kDescGap, width, 0));
         return;
     }
     const QFontMetrics sfm(p.font());
-    const QRect r(left, kTitleLine + kSubtitleGap, width, kSubtitleLine);
+    const QRect r(left, titleHeight + kSubtitleGap, width, std::max(kSubtitleLine, sfm.height()));
     const QString shown = sfm.elidedText(m_subtitle, m_elide, r.width());
     p.drawText(r, Qt::AlignLeft | Qt::AlignVCenter, shown);
     const QString wantedTip = shown != m_subtitle ? m_subtitle : QString();

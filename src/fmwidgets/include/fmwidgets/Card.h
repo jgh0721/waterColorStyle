@@ -33,7 +33,7 @@ public:
     /// 제목 바로 뒤에 놓을 위젯(토큰 칩 등). 보조 글자는 그 뒤에서 시작하고, 자리가 모자라면 제목이 먼저 줄어든다.
     void setTitleWidget(QWidget *widget);
     QWidget *titleWidget() const { return m_titleWidget; }
-    int headerHeight() const noexcept { return m_compact ? kCompactHeaderHeight : kHeaderHeight; }
+    int headerHeight() const;
 
     static constexpr int kHeaderHeight = 36;
     static constexpr int kCompactHeaderHeight = 26;

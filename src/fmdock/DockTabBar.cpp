@@ -1,4 +1,5 @@
 ﻿#include "DockInternal_p.h"
+#include <fmstyle/ThemeManager.h>
 
 #include <QApplication>
 #include <QContextMenuEvent>
@@ -343,6 +344,10 @@ DockTabBar::DockTabBar(DockArea *area, QWidget *parent)
     , m_area(area)
 {
     setFont(tabFontOf(this));
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] {
+        setFont(tabFontOf(this));
+        updateGeometry();
+    });
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 

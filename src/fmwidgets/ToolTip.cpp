@@ -1,4 +1,4 @@
-// 도구 설명 — 시안1 Windows 11 설명 칸 · 시안2 XP 노란 칸과 풍선 도움말.
+﻿// 도구 설명 — 시안1 Windows 11 설명 칸 · 시안2 XP 노란 칸과 풍선 도움말.
 
 #include "fmwidgets/ToolTip.h"
 
@@ -167,6 +167,7 @@ ToolTip::ToolTip(QWidget *target)
         rebuild();
         update();
     });
+    connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] { rebuild(); update(); });
     setTarget(target);
     rebuild();
 }

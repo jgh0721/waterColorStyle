@@ -1,4 +1,4 @@
-#include "fmfilelist/FileListView.h"
+﻿#include "fmfilelist/FileListView.h"
 
 #include "fmfilelist/FileGroups.h"
 #include "fmfilelist/FileIconPainter.h"
@@ -204,7 +204,7 @@ void FileCellDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, co
     }
 
     const QFont base = m_d->q->font();
-    const QFont metaFont = fm::style::pixelFont(base, m_d->appearance.fontPx - 1);  // 목록 글꼴보다 1 px 작게(13 → 12)
+    const QFont metaFont = fm::style::pixelFontExact(base, m_d->appearance.fontPx - 1);  // 목록 글꼴보다 1 px 작게(13 → 12)
     p->save();
 
     if (spec->role == ListColumn::Role::Icon) {
@@ -512,7 +512,7 @@ void FileListViewPrivate::applyTheme()
     const fm::style::ThemeColors &tc = colors();
     Qtitan::GridViewOptions &o = view->options();
     o.setColumnPen(QPen(tc.isWatercolor() ? tc[Token::Fg] : tc[Token::Fg2]));
-    o.setColumnFont(fm::style::pixelFont(q->font(), appearance.fontPx - 1));
+    o.setColumnFont(fm::style::pixelFontExact(q->font(), appearance.fontPx - 1));
     o.setCellFont(q->font());
     o.setBackgroundColor(tc[Token::Surface]);
     applyLayout();
@@ -717,7 +717,7 @@ void FileListView::setAppearance(const ListAppearance &appearance)
         QFont f = font();
         f.setFamilies(appearance.fontFamily.isEmpty() ? QApplication::font().families()
                                                       : QStringList{appearance.fontFamily, u"Segoe UI"_s, u"Malgun Gothic"_s});
-        f.setPixelSize(appearance.fontPx);
+        f.setPointSizeF(appearance.fontPx * 0.75);
         setFont(f);
     }
     d->applyLayout();
@@ -1043,7 +1043,7 @@ void FileListView::setAppearance(const ListAppearance &appearance)
         QFont f = font();  // 목록 글꼴은 위젯 글꼴이다(Qtitan 구현과 같음)
         f.setFamilies(appearance.fontFamily.isEmpty() ? QApplication::font().families()
                                                       : QStringList{appearance.fontFamily, u"Segoe UI"_s, u"Malgun Gothic"_s});
-        f.setPixelSize(appearance.fontPx);
+        f.setPointSizeF(appearance.fontPx * 0.75);
         setFont(f);
     }
     d->appearance = appearance;
