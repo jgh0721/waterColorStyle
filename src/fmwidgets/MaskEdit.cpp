@@ -82,6 +82,8 @@ void MaskEdit::applyFormats()
         QTextCharFormat format;
         const QColor color = renameToneColor(span.tone);
         format.setForeground(color);
+        const auto fill = property("fm.tokenBackground").value<QColor>();
+        if (fill.isValid() && span.tone != RenameTone::Error) format.setBackground(fill);
         if (span.tone == RenameTone::Error) {
             format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
             format.setUnderlineColor(color);

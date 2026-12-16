@@ -233,8 +233,17 @@ void ChipButton::setMonospace(bool on)
     update();
 }
 
+void ChipButton::setFilterStyle(bool on)
+{
+    if (m_filterStyle == on) return;
+    m_filterStyle = on;
+    updateGeometry();
+    update();
+}
+
 QFont ChipButton::labelFont() const
 {
+    if (m_filterStyle) return fm::style::pixelFont(font(), 12);
     return m_monospace ? fm::style::monoFontDelta() : fm::style::pixelFont(font(), 12);
 }
 
@@ -248,6 +257,15 @@ QSize ChipButton::sizeHint() const
         width += fm::style::keyChipSize(m_keyHint).width() + 6;
     if (m_glyph != glyph::None)
         width += 14 + 6;
+    const auto field = property("fm.fieldPrefix").toString();
+    if (!field.isEmpty()) {
+        QFont strong = labelFont();
+        strong.setWeight(QFont::DemiBold);
+        width += QFontMetrics(labelFont()).horizontalAdvance(field + ' ') +
+            QFontMetrics(strong).horizontalAdvance(text()) - QFontMetrics(labelFont()).horizontalAdvance(text()) + 3;
+    }
+    if (m_filterStyle && !icon().isNull()) width += 14;
+    if (m_filterStyle) return QSize(width + 5, 22);
     return QSize(wc ? std::max(width, 80) : width, wc ? 24 : 28);
 }
 
@@ -264,10 +282,15 @@ void ChipButton::paintEvent(QPaintEvent *)
     initStyleOption(&option);
     option.text.clear();
     option.icon = QIcon();
-    p.drawControl(QStyle::CE_PushButtonBevel, option);
+    if (m_filterStyle) {
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(tc[hasFocus() ? Token::Focus : isChecked() ? Token::Accent : Token::Line]);
+        p.setBrush(tc[isChecked() ? Token::AccentSoft : underMouse() ? Token::Alt : Token::Surface]);
+        p.drawRoundedRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5), 10.5, 10.5);
+    } else p.drawControl(QStyle::CE_PushButtonBevel, option);
     const int shift = isDown() && tc.isWatercolor() ? 1 : 0;
     const QRect r = rect().translated(shift, shift);
-    qreal x = r.left() + 5;
+    qreal x = r.left() + (m_filterStyle ? 9 : 5);
     if (!m_keyHint.isEmpty()) {
         const QSize chip = fm::style::keyChipSize(m_keyHint);
         fm::style::paintKeyChip(&p, QRectF(x, r.center().y() + 1 - chip.height() / 2.0, chip.width(), chip.height()), m_keyHint, tc);
@@ -279,8 +302,22 @@ void ChipButton::paintEvent(QPaintEvent *)
                               g == fm::style::Glyph::Folder ? tc[Token::Folder] : tc[Token::Fg]);
         x += 14 + 6;
     }
+    if (m_filterStyle && !icon().isNull()) {
+        icon().paint(&p, QRect(int(x), r.center().y() - 4, 10, 10));
+        x += 14;
+    }
     p.setFont(labelFont());
-    p.setPen(isEnabled() ? tc[Token::Fg] : tc[Token::Fg3]);
+    const auto field = property("fm.fieldPrefix").toString();
+    if (!field.isEmpty()) {
+        p.setPen(tc[Token::Fg2]);
+        const int w = p.fontMetrics().horizontalAdvance(field + ' ');
+        p.drawText(QRectF(x, r.top(), w, r.height()), Qt::AlignLeft | Qt::AlignVCenter, field);
+        x += w;
+        auto strong = labelFont();
+        strong.setWeight(QFont::DemiBold);
+        p.setFont(strong);
+    }
+    p.setPen(tc[!isEnabled() ? Token::Fg3 : m_filterStyle && isChecked() ? Token::AccentFg : Token::Fg]);
     const int available = int(r.x() + r.width() - 8 - x);
     p.drawText(QRectF(x, r.top(), available + 1, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
                QFontMetrics(labelFont()).elidedText(text(), Qt::ElideMiddle, available));

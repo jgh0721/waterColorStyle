@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // 파일 작업 대화상자용 위젯(02 §10) — 경로 입력 · 칩 단추 · 최근 대상 · 선택 카드 · 파일 요약 목록 · 폴더 계획 · 토큰 단추.
 // 색은 themeColorsFor(this), 시안2(워터컬러)는 모서리 0. Designer에서 .ui에 넣을 수 있게 범위 없는 enum을 쓴다.
@@ -83,6 +83,9 @@ public:
     void setGlyph(glyph::Glyph glyph);
     bool isMonospace() const noexcept { return m_monospace; }
     void setMonospace(bool on);
+    void setFilterStyle(bool on);
+    void setFieldPrefix(const QString &prefix) { setProperty("fm.fieldPrefix", prefix); updateGeometry(); update(); }
+    bool isFilterStyle() const noexcept { return m_filterStyle; }
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
@@ -96,6 +99,7 @@ private:
     QString m_keyHint;
     glyph::Glyph m_glyph = glyph::Folder;
     bool m_monospace = true;
+    bool m_filterStyle = false;
 };
 
 /// 최근 대상 줄(02 §3.2) — 칩 단추 n개, Alt+1 ~ n으로 고른다. 넘치면 잘린다.

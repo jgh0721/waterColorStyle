@@ -1,4 +1,4 @@
-// 떠 있는 위젯 · 진행 고리 테스트(두 디자인) — ProgressRing(범위 · 글 · 바쁨), ToolTip(붙이기 · 숨기기 · 배치 · 꼬리 ·
+﻿// 떠 있는 위젯 · 진행 고리 테스트(두 디자인) — ProgressRing(범위 · 글 · 바쁨), ToolTip(붙이기 · 숨기기 · 배치 · 꼬리 ·
 // 전역 설치 · 항목 보기 설명), Menu · MenuBar(그림자 판 · 자리 · 글리프 · 항목 높이 · 막대 아이콘 + 글),
 // ContentDialog(단추 · 기본 단추 · 결과 · Esc · 덮는 층 · 시안2 제목 표시줄 닫기).
 
@@ -6,6 +6,9 @@
 #include <fmstyle/ThemeManager.h>
 #include <fmwidgets/Banner.h>
 #include <fmwidgets/Button.h>
+#include <fmwidgets/CalloutFrame.h>
+#include <fmwidgets/StarRating.h>
+#include <QAccessible>
 #include <fmwidgets/ContentDialog.h>
 #include <fmwidgets/DialogWidgets.h>
 #include <fmwidgets/Menu.h>
@@ -84,6 +87,75 @@ private Q_SLOTS:
         QVERIFY(ring.isBusy());
         QCOMPARE(ring.heightForWidth(64), 64);
         QCOMPARE(ring.sizeHint(), QSize(48, 48));
+    }
+
+    void starRating()
+    {
+        ui::StarRating rating;
+        QSignalSpy edits(&rating, &ui::StarRating::valueEdited);
+        rating.resize(rating.sizeHint());
+        QCOMPARE(rating.value(), -1);
+        rating.setMixed(true);
+        auto *access = QAccessible::queryAccessibleInterface(&rating);
+        QVERIFY(access);
+        QCOMPARE(access->text(QAccessible::Value), u"여러 값"_s);
+        const auto center = rating.rect().center();
+        const auto mixed = rating.grab().toImage();
+        QTest::mouseClick(&rating, Qt::LeftButton, {}, center);
+        QCOMPARE(rating.value(), 3);
+        QVERIFY(!rating.isMixed());
+        QVERIFY(rating.grab().toImage() != mixed);
+        QTest::mouseClick(&rating, Qt::LeftButton, {}, center);
+        QCOMPARE(rating.value(), 0);
+        for (int i = 0; i < 6; ++i) {
+            QTest::keyClick(&rating, Qt::Key(Qt::Key_0 + i));
+            QCOMPARE(rating.value(), i);
+        }
+        QTest::keyClick(&rating, Qt::Key_Left);
+        QCOMPARE(rating.value(), 4);
+        QTest::keyClick(&rating, Qt::Key_Delete);
+        QCOMPARE(rating.value(), -1);
+        QTest::keyClick(&rating, Qt::Key_Right);
+        QCOMPARE(rating.value(), 1);
+        QTest::keyClick(&rating, Qt::Key_Backspace);
+        QCOMPARE(rating.value(), -1);
+        rating.setReadOnly(true);
+        QTest::keyClick(&rating, Qt::Key_4);
+        QTest::mouseClick(&rating, Qt::LeftButton, {}, center);
+        QCOMPARE(rating.value(), -1);
+        QCOMPARE(edits.count(), 12);
+    }
+
+    void tagControls_data() { addDesigns(); }
+    void tagControls()
+    {
+        QFETCH(int, design);
+        fs::ThemeManager::instance().setDesign(fs::Design(design));
+        ui::ChipButton chip(u"오디오"_s);
+        const auto original = chip.sizeHint();
+        QVERIFY(!chip.isFilterStyle());
+        chip.setFilterStyle(true);
+        chip.setCheckable(true);
+        QCOMPARE(chip.sizeHint().height(), 22);
+        chip.resize(chip.sizeHint());
+        const auto normal = chip.grab().toImage();
+        chip.click();
+        QVERIFY(chip.grab().toImage() != normal);
+        chip.setFilterStyle(false);
+        QCOMPARE(chip.sizeHint(), original);
+        for (int i = ui::glyph::Tag; i <= ui::glyph::Video; ++i)
+            QVERIFY(!fs::glyphIcon(fs::Glyph(i), Qt::black, 16).pixmap(16).isNull());
+        ui::CalloutFrame popup;
+        QCOMPARE(popup.windowType(), Qt::Popup);
+        popup.resize(200, 100);
+        popup.setArrowOffset(40);
+        popup.layout()->activate();
+        QCOMPARE(popup.contentWidget()->x(), 10);
+        const auto left = popup.grab().toImage();
+        popup.setArrowSide(ui::CalloutFrame::Right);
+        popup.layout()->activate();
+        QCOMPARE(popup.contentWidget()->x(), 1);
+        QVERIFY(popup.grab().toImage() != left);
     }
 
     void progressRingPaints_data() { addDesigns(); }

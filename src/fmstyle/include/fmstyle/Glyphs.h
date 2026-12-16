@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // 목업의 SVG 아이콘 — 경로는 캔버스 보드의 <svg>를 그대로 옮겼다(viewBox 16, 일부 10 · 12).
 // 색은 그릴 때 정한다(토큰 색). 두 색 아이콘(방패 · 파일 띠)은 두 번째 색을 받는다.
@@ -61,6 +61,7 @@ enum class Glyph : std::uint8_t {
     LockKeyhole,
     // 패널 탭의 위치 종류: 네트워크 위치(UNC · SMB) — 화면 + 받침
     Network,
+    Tag, Save, Convert, Numbering, Audio, Image, Video,
 
     Count
 };

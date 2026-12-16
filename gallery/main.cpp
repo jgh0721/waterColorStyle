@@ -839,8 +839,11 @@ QWidget *dialogPartsSection(const fs::ThemeColors &tc)
     // 배너 3종
     v->addWidget(new fm::ui::Banner(fm::ui::Banner::Info, fm::ui::glyph::Info,
                                     u"휴지통으로 옮긴 항목은 <b>30일</b> 동안 되살릴 수 있습니다."_s));
-    v->addWidget(new fm::ui::Banner(fm::ui::Banner::Warn, fm::ui::glyph::Shield,
-                                    u"관리자 권한으로 남은 항목 12개를 처리하고 있습니다."_s));
+    auto *warning = new fm::ui::Banner(fm::ui::Banner::Warn, fm::ui::glyph::Shield,
+                                    u"관리자 권한으로 남은 항목 12개를 처리하고 있습니다."_s);
+    warning->setActionsAtEnd(true);
+    warning->addAction(u"확인"_s);
+    v->addWidget(warning);
     v->addWidget(new fm::ui::Banner(fm::ui::Banner::Danger, fm::ui::glyph::Warning,
                                     u"영구 삭제한 항목은 되돌릴 수 없습니다."_s));
 

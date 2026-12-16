@@ -50,6 +50,7 @@ public:
     // 설명 아래 줄에 작은 단추를 더한다(왼쪽부터). 눌림은 돌려받은 단추의 clicked로 받는다.
     Button *addAction(const QString &text);
     void clearActions();
+    void setActionsAtEnd(bool on);
     bool isClosable() const noexcept { return m_closable; }
     // 오른쪽 위 닫기 단추. 누르면 closeRequested — 숨기기는 받는 쪽이 정한다.
     void setClosable(bool closable);

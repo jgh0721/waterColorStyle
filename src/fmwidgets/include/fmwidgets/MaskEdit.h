@@ -33,6 +33,7 @@ public:
     explicit MaskEdit(QWidget *parent = nullptr);
 
     void setSpans(const QList<Span> &spans);
+    void setTokenBackground(QColor color) { setProperty("fm.tokenBackground", color); setSpans(m_spans); }
     QList<Span> spans() const { return m_spans; }
 
     /// 짝 없는 '[' 뒤에서 여는 후보. 비우면 자동 완성을 끈다(예: 정규식 찾기).

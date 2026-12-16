@@ -1,4 +1,4 @@
-#include "fmstyle/Glyphs.h"
+﻿#include "fmstyle/Glyphs.h"
 
 #include "fmstyle/ThemeColors.h"
 #include "fmstyle/ThemeManager.h"
@@ -84,6 +84,13 @@ const std::array<Def, std::size_t(Glyph::Count)> &defs()
              "<path d='M8 9.5v2'/></g>"},
         // 패널 탭 위치 종류: 네트워크 위치 — 화면(드라이브와 같은 선 1.3) + 받침
         {16, FM_STROKE("1.3") "<rect x='2' y='2.5' width='12' height='7' rx='1.6'/><path d='M8 9.5v3M4 13.5h8'/></g>"},
+        {16, "<path d='M2 2.5h5.5l6.5 6.5-5 5-6.5-6.5z' fill='#DCE6F7' stroke='#2F63BD' stroke-width='1.2'/><circle cx='5' cy='5.3' r='1.2' fill='#2F63BD'/>"},
+        {16, "<path d='M2.5 2.5h9l2 2v9h-11z' fill='#fff' stroke='#45443B'/><rect x='5' y='2.5' width='5' height='3.5' fill='#2F63BD'/><rect x='4.5' y='9' width='7' height='4.5' fill='#E3E2D8' stroke='#45443B' stroke-width='.7'/>"},
+        {16, "<path d='M2 5h10l-2.5-2.5M14 11H4l2.5 2.5' fill='none' stroke='#7B4FC2' stroke-width='1.4'/>"},
+        {16, "<path d='M4 3v10M7 6h7M7 10h7M2.5 4.5L4 3' fill='none' stroke='#45443B' stroke-width='1.3'/>"},
+        {16, "<rect x='2.5' y='1.5' width='11' height='13' rx='1.5' fill='#fff' stroke='#8C8B7C'/><path d='M7 11.5V5.5l4-1v5.5' fill='none' stroke='#7B4FC2' stroke-width='1.2'/><circle cx='6' cy='11.5' r='1.4' fill='#7B4FC2'/><circle cx='10' cy='10' r='1.4' fill='#7B4FC2'/>"},
+        {16, "<rect x='1.5' y='2.5' width='13' height='11' rx='1.5' fill='#fff' stroke='#8C8B7C'/><path d='M3 12l3.5-4 2.5 3 1.5-1.5L13 12z' fill='#3E7FA0'/><circle cx='11' cy='5.5' r='1.3' fill='#E0A21C'/>"},
+        {16, "<rect x='1.5' y='3' width='13' height='10' rx='1.5' fill='#fff' stroke='#8C8B7C'/><path d='M6.5 5.8v4.4L10.5 8z' fill='#C2452F'/>"},
     }};
     return table;
 }

@@ -285,6 +285,18 @@ Button *Banner::addAction(const QString &text)
     return button;
 }
 
+void Banner::setActionsAtEnd(bool on)
+{
+    if (property("fm.actionsAtEnd").toBool() == on) return;
+    setProperty("fm.actionsAtEnd", on);
+    const bool hidden = m_actions->isHidden();
+    auto *box = static_cast<QHBoxLayout *>(layout());
+    auto *column = static_cast<QVBoxLayout *>(box->itemAt(0)->layout());
+    if (on) box->insertWidget(1, m_actions, 0, Qt::AlignVCenter);
+    else column->addWidget(m_actions);
+    m_actions->setVisible(!hidden);
+}
+
 void Banner::clearActions()
 {
     while (m_actionLayout->count() > 1) {

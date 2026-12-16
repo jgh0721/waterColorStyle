@@ -58,6 +58,10 @@ qt_add_library(fmwidgets STATIC
     include/fmwidgets/PairedTimeline.h
     include/fmwidgets/PanelStatusBar.h
     include/fmwidgets/PanelTabStrip.h
+    include/fmwidgets/CalloutFrame.h
+    CalloutFrame.cpp
+    include/fmwidgets/StarRating.h
+    StarRating.cpp
     include/fmwidgets/ProgressBar.h
     include/fmwidgets/ProgressRing.h
     include/fmwidgets/SegmentedControl.h
