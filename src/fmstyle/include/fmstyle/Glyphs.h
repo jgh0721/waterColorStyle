@@ -63,6 +63,7 @@ enum class Glyph : std::uint8_t {
     Network,
     Tag, Save, Convert, Numbering, Audio, Image, Video,
 
+    SortAscending, SortDescending, CheckCircle,
     Count
 };
 

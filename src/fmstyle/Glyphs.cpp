@@ -91,6 +91,9 @@ const std::array<Def, std::size_t(Glyph::Count)> &defs()
         {16, "<rect x='2.5' y='1.5' width='11' height='13' rx='1.5' fill='#fff' stroke='#8C8B7C'/><path d='M7 11.5V5.5l4-1v5.5' fill='none' stroke='#7B4FC2' stroke-width='1.2'/><circle cx='6' cy='11.5' r='1.4' fill='#7B4FC2'/><circle cx='10' cy='10' r='1.4' fill='#7B4FC2'/>"},
         {16, "<rect x='1.5' y='2.5' width='13' height='11' rx='1.5' fill='#fff' stroke='#8C8B7C'/><path d='M3 12l3.5-4 2.5 3 1.5-1.5L13 12z' fill='#3E7FA0'/><circle cx='11' cy='5.5' r='1.3' fill='#E0A21C'/>"},
         {16, "<rect x='1.5' y='3' width='13' height='10' rx='1.5' fill='#fff' stroke='#8C8B7C'/><path d='M6.5 5.8v4.4L10.5 8z' fill='#C2452F'/>"},
+        {16, "<path d='M8 3.5 14 12H2z' fill='%1'/>"},
+        {16, "<path d='M8 12.5 14 4H2z' fill='%1'/>"},
+        {16, FM_STROKE("1.4") "<circle cx='8' cy='8' r='6.6'/><path d='m4.8 8 2.1 2.1 4.3-4.4'/></g>"},
     }};
     return table;
 }

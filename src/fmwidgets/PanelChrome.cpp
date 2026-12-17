@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QTextLayout>
 #include <QPainterPath>
 #include <QShortcut>
 #include <QStyleOptionButton>
@@ -665,8 +666,14 @@ PanelStatusBar::PanelStatusBar(QWidget *parent)
 
 void PanelStatusBar::setLeftText(const QString &text)
 {
-    if (m_left == text)
+    setLeftTextWithWarnings(text, {});
+}
+
+void PanelStatusBar::setLeftTextWithWarnings(const QString &text, const QStringList &warnings)
+{
+    if (m_left == text && m_warnings == warnings)
         return;
+    m_warnings = warnings;
     m_left = text;
     update();
 }
@@ -714,8 +721,30 @@ void PanelStatusBar::paintEvent(QPaintEvent *)
     const QFontMetrics fm(font);
     const int rightWidth = fm.horizontalAdvance(m_right);
     p.drawText(text, Qt::AlignRight | Qt::AlignVCenter, m_right);
-    p.drawText(text.adjusted(0, 0, -(rightWidth + 16), 0), Qt::AlignLeft | Qt::AlignVCenter,
-               fm.elidedText(m_left, Qt::ElideRight, std::max(0, text.width() - rightWidth - 16)));
+    const auto left = text.adjusted(0, 0, -(rightWidth + 16), 0);
+    const auto shown = fm.elidedText(m_left, Qt::ElideRight, std::max(0, left.width()));
+    if (m_warnings.isEmpty() || shown.isEmpty()) {
+        p.drawText(left, Qt::AlignLeft | Qt::AlignVCenter, shown);
+        return;
+    }
+    QTextLayout layout(shown, font, this);
+    QList<QTextLayout::FormatRange> ranges;
+    for (const auto &warning : m_warnings) {
+        const auto start = m_left.indexOf(warning);
+        if (start < 0 || start >= shown.size()) continue;
+        QTextLayout::FormatRange range;
+        range.start = int(start);
+        range.length = int(std::min(warning.size(), shown.size() - start));
+        range.format.setForeground(tc[Token::Warn]);
+        ranges.append(range);
+    }
+    layout.setFormats(ranges);
+    layout.beginLayout();
+    auto line = layout.createLine();
+    line.setLineWidth(left.width());
+    layout.endLayout();
+    p.setClipRect(left);
+    layout.draw(&p, QPointF(left.x(), left.y() + (left.height() - line.height()) / 2));
 }
 
 } // namespace fm::ui

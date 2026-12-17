@@ -1123,6 +1123,14 @@ void FmStyle::drawMenuItem(const QStyleOption *option, QPainter *p, const QWidge
     const QRect r = mi->rect;
 
     if (mi->menuItemType == QStyleOptionMenuItem::Separator) {
+        if (!mi->text.isEmpty()) {
+            p->save();
+            p->setFont(mi->font);
+            p->setPen(tc[T::Fg3]);
+            p->drawText(r.adjusted(10, 0, -10, 0), Qt::AlignLeading | Qt::AlignVCenter, mi->text);
+            p->restore();
+            return;
+        }
         p->fillRect(QRect(r.left() + 8, r.center().y(), r.width() - 16, 1), tc[T::Grid]);
         return;
     }
@@ -2824,8 +2832,11 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
 
     case CT_MenuItem:
         if (const auto *mi = qstyleoption_cast<const QStyleOptionMenuItem *>(option)) {
-            if (mi->menuItemType == QStyleOptionMenuItem::Separator)
+            if (mi->menuItemType == QStyleOptionMenuItem::Separator) {
+                if (!mi->text.isEmpty())
+                    return QSize(mi->fontMetrics.horizontalAdvance(mi->text) + 20, mi->fontMetrics.height() + 6);
                 return QSize(cs.width(), 9);
+            }
             const bool subMenu = mi->menuItemType == QStyleOptionMenuItem::SubMenu;
             // 왼쪽 6 + 체크 열 20 + 간격 8 + 글자 + (단축키 앞 간격) + 오른쪽 12 + (하위 메뉴 꺾쇠)
             int width = 6 + 20 + 8 + cs.width() + 12 + (subMenu ? 12 : 0);
@@ -2976,7 +2987,7 @@ int FmStyle::styleHint(StyleHint hint, const QStyleOption *option, const QWidget
 {
     switch (hint) {
     case SH_UnderlineShortcut:
-        return (m_alwaysMnemonics || m_altDown) ? 1 : 0;
+        return (m_alwaysMnemonics || m_altDown || (w && w->property("fm.showMnemonic").toBool())) ? 1 : 0;
     case SH_DialogButtonLayout:
         return QDialogButtonBox::WinLayout;
     case SH_DialogButtonBox_ButtonsHaveIcons:
@@ -2991,6 +3002,7 @@ int FmStyle::styleHint(StyleHint hint, const QStyleOption *option, const QWidget
     case SH_Menu_MouseTracking:
     case SH_MenuBar_MouseTracking:
     case SH_MenuBar_AltKeyNavigation:
+    case SH_Menu_SupportsSections:
     case SH_Menu_Scrollable:
     case SH_ScrollBar_MiddleClickAbsolutePosition:
         return 1;

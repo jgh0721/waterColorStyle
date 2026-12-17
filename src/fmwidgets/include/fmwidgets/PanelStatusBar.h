@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <QWidget>
 
@@ -19,6 +19,7 @@ public:
 
     QString leftText() const { return m_left; }
     void setLeftText(const QString &text);
+    void setLeftTextWithWarnings(const QString &text, const QStringList &warnings);
     QString rightText() const { return m_right; }
     void setRightText(const QString &text);
 
@@ -31,6 +32,7 @@ protected:
 private:
     QString m_left;
     QString m_right;
+    QStringList m_warnings;
 };
 
 } // namespace fm::ui

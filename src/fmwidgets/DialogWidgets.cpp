@@ -282,10 +282,11 @@ void ChipButton::paintEvent(QPaintEvent *)
     initStyleOption(&option);
     option.text.clear();
     option.icon = QIcon();
+    const bool warn = m_filterStyle && property("fm.warning").toBool();
     if (m_filterStyle) {
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(tc[hasFocus() ? Token::Focus : isChecked() ? Token::Accent : Token::Line]);
-        p.setBrush(tc[isChecked() ? Token::AccentSoft : underMouse() ? Token::Alt : Token::Surface]);
+        p.setPen(tc[hasFocus() ? Token::Focus : warn ? Token::Warn : isChecked() ? Token::Accent : Token::Line]);
+        p.setBrush(tc[warn ? Token::WarnBg : isChecked() ? Token::AccentSoft : underMouse() ? Token::Alt : Token::Surface]);
         p.drawRoundedRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5), 10.5, 10.5);
     } else p.drawControl(QStyle::CE_PushButtonBevel, option);
     const int shift = isDown() && tc.isWatercolor() ? 1 : 0;
@@ -317,7 +318,7 @@ void ChipButton::paintEvent(QPaintEvent *)
         strong.setWeight(QFont::DemiBold);
         p.setFont(strong);
     }
-    p.setPen(tc[!isEnabled() ? Token::Fg3 : m_filterStyle && isChecked() ? Token::AccentFg : Token::Fg]);
+    p.setPen(tc[!isEnabled() ? Token::Fg3 : warn ? Token::Warn : m_filterStyle && isChecked() ? Token::AccentFg : Token::Fg]);
     const int available = int(r.x() + r.width() - 8 - x);
     p.drawText(QRectF(x, r.top(), available + 1, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
                QFontMetrics(labelFont()).elidedText(text(), Qt::ElideMiddle, available));
