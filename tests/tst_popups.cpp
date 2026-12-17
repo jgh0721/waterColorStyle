@@ -292,6 +292,40 @@ private Q_SLOTS:
         QCOMPARE(menu.actionGeometry(copy).height(), 36);
     }
 
+    void persistentCheck_data() { addDesigns(); }
+    void persistentCheck()
+    {
+        QFETCH(int, design);
+        auto &theme = fs::ThemeManager::instance();
+        theme.setDesign(fs::Design(design));
+        for (auto scheme : {fs::ThemeManager::Scheme::Dark, fs::ThemeManager::Scheme::Light}) {
+            theme.setScheme(scheme);
+            ui::Menu menu;
+            menu.setAnimated(false);
+            auto *field = menu.addPersistentCheck(u"아티스트"_s, true);
+            auto *normal = menu.addAction(u"기본 열"_s);
+            QSignalSpy triggered(field, &QAction::triggered);
+            menu.popup({60, 60});
+            menu.setActiveAction(field);
+            QTRY_VERIFY(menu.isVisible());
+            const auto checked = menu.grab().toImage();
+            QTest::mouseClick(&menu, Qt::LeftButton, {}, menu.actionGeometry(field).center());
+            QVERIFY(menu.isVisible() && !field->isChecked());
+            QVERIFY(menu.grab().toImage() != checked);
+            QTest::keyClick(&menu, Qt::Key_Return);
+            QVERIFY(menu.isVisible() && field->isChecked());
+            QTest::keyClick(&menu, Qt::Key_Space);
+            QVERIFY(menu.isVisible() && !field->isChecked());
+            QCOMPARE(triggered.count(), 3);
+            QTest::keyClick(&menu, Qt::Key_Escape);
+            QVERIFY(!menu.isVisible());
+            menu.popup({60, 60});
+            menu.setActiveAction(normal);
+            QTest::keyClick(&menu, Qt::Key_Return);
+            QVERIFY(!menu.isVisible());
+        }
+    }
+
     void menuBar_data() { addDesigns(); }
     void menuBar()
     {

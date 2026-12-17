@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "fmwidgets/Glyph.h"
 
@@ -36,6 +36,9 @@ public:
     Menu *addMenu(glyph::Glyph glyph, const QString &title);
     Menu *addMenu(const QIcon &icon, const QString &title);
 
+    /// 여러 항목을 이어서 고르는 체크 항목. 클릭 · Enter · Space로 체크만 바꾸고 메뉴를 열어 둔다.
+    QAction *addPersistentCheck(const QString &text, bool checked = false);
+
     bool isAnimated() const noexcept { return m_animated; }
     void setAnimated(bool animated);
     /// 항목 높이 px — 0이면 디자인 값(시안1 32 · 시안2 24).
@@ -48,6 +51,8 @@ public:
     QRect panelRect() const;
 
 protected:
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void changeEvent(QEvent *event) override;

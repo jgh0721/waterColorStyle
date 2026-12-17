@@ -1,4 +1,4 @@
-// 메뉴 · 메뉴 막대 — 두 디자인의 떠 있는 판(그림자) · 열림 효과 · 글리프 아이콘.
+﻿// 메뉴 · 메뉴 막대 — 두 디자인의 떠 있는 판(그림자) · 열림 효과 · 글리프 아이콘.
 
 #include "fmwidgets/Menu.h"
 
@@ -10,6 +10,8 @@
 
 #include <QApplication>
 #include <QGuiApplication>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
@@ -21,6 +23,14 @@ namespace fs = fm::style;
 using T = fs::Token;
 
 namespace {
+
+constexpr auto kPersistentCheck = "fm.persistentCheck";
+
+bool isPersistentCheck(QAction *action)
+{
+    return action && action->isEnabled() && action->isCheckable() && !action->menu()
+        && action->property(kPersistentCheck).toBool();
+}
 
 constexpr qreal kRadius = 6.0;  // 시안1 메뉴 판(스타일의 둥근 메뉴와 같다)
 constexpr int kFadeMs = 120;
@@ -76,6 +86,38 @@ Menu *Menu::addMenu(const QIcon &icon, const QString &title)
     Menu *menu = addMenu(title);
     menu->setIcon(icon);
     return menu;
+}
+
+QAction *Menu::addPersistentCheck(const QString &text, bool checked)
+{
+    auto *action = QMenu::addAction(text);
+    action->setCheckable(true);
+    action->setChecked(checked);
+    action->setProperty(kPersistentCheck, true);
+    return action;
+}
+
+void Menu::mouseReleaseEvent(QMouseEvent *event)
+{
+    auto *action = actionAt(event->pos());
+    if (event->button() == Qt::LeftButton && action == activeAction() && isPersistentCheck(action)) {
+        event->accept();
+        action->trigger();
+        return;
+    }
+    QMenu::mouseReleaseEvent(event);
+}
+
+void Menu::keyPressEvent(QKeyEvent *event)
+{
+    auto *action = activeAction();
+    const int key = event->key();
+    if ((key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space) && isPersistentCheck(action)) {
+        event->accept();
+        action->trigger();
+        return;
+    }
+    QMenu::keyPressEvent(event);
 }
 
 void Menu::setAnimated(bool animated)
