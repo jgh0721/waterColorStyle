@@ -1,4 +1,4 @@
-#include "fmstyle/ColorScheme.h"
+﻿#include "fmstyle/ColorScheme.h"
 
 #include "ColorMath_p.h"
 
@@ -95,7 +95,9 @@ constexpr Rule kWatercolorRules[] = {
 };
 
 // 시안3(Paper Fluent): 선택만 워터컬러처럼 강조 채움, 나머지는 시안1 규칙.
+// 입력 · 단추 테두리는 창 바탕 대비 3:1 이상(WCAG 1.4.11 비텍스트 대비) — 12-18 결정 #898876 · #74746C 와 같은 기준.
 constexpr Rule kPaperFluentRules[] = {
+    {T::BtnLine, "구분선보다 한 단계 진하게 · 창 바탕 대비 3 이상", nullptr},
     {T::Sel, "= 강조 채움 · 흰 글자", nullptr},
     {T::SelIn, "내장 값(비활성 선택 회색)", nullptr},
     {T::InvSelIn, "내장 값(비활성 역상 회색)", nullptr},
@@ -342,9 +344,15 @@ DerivedTheme deriveTheme(Variant variant, const ThemeSeeds &seeds, const TokenOv
             set(T::Btn, light ? surface : shiftLightness(surface, 8));
         set(T::Tint, mix(surface, fg, 0.05));
     }
-    if (changed(T::Line) || changed(T::Surface)) {
-        set(T::BtnLine, stepAway(line, surface, watercolor ? 12 : 4));
-        set(T::Grid, mix(line, surface, 0.5));
+    const bool paper = design == Design::PaperFluent;
+    if (changed(T::Line) || changed(T::Surface) || (paper && changed(T::Win))) {
+        QColor btnLine = stepAway(line, surface, watercolor ? 12 : 4);
+        // 시안3: 입력 · 단추 테두리가 창 바탕에서 3:1 이상 보이게 더 민다(창 바탕이 바뀌어도 다시 계산).
+        if (paper)
+            btnLine = pushUntil(btnLine, light ? kBlack : kWhite, win, 3.0);
+        set(T::BtnLine, btnLine);
+        if (changed(T::Line) || changed(T::Surface))
+            set(T::Grid, mix(line, surface, 0.5));
     }
     if (changed(T::Fg) || changed(T::Surface)) {
         set(T::Fg2, mix(fg, surface, 0.25));

@@ -375,7 +375,9 @@ Variant ThemeManager::systemVariant() const
 
 bool ThemeManager::eventFilter(QObject *watched, QEvent *event)
 {
-    if ((event->type() == QEvent::Show || event->type() == QEvent::WinIdChange)
+    // ActivationChange: 시안3의 네이티브 제목 표시줄은 활성 · 비활성 색이 다르다(applyTitleBar).
+    const QEvent::Type type = event->type();
+    if ((type == QEvent::Show || type == QEvent::WinIdChange || type == QEvent::ActivationChange)
         && watched->isWidgetType()) {
         auto *w = static_cast<QWidget *>(watched);
         if (w->isWindow())
@@ -404,18 +406,28 @@ void ThemeManager::applyTitleBar(QWidget *window) const
     constexpr COLORREF kColorDefault = 0xFFFFFFFF;  // DWMWA_COLOR_DEFAULT — 시스템 색으로 되돌림
 
     // 워터컬러: 창 틀과 같은 파란색 제목 표시줄 + 흰 글자. 단추 기호도 흰색이 되도록 어두운 모드를 켠다.
-    // Paper Fluent: 제목 워시의 위쪽 색.
+    // Paper Fluent: 활성 창은 제목 워시의 위쪽 색 + 흰 글자. 비활성 창은 중립 — 종이(--surface) + 보조 글자(--fg2) +
+    // 구분선(--line) 테두리(12-18 결정, WindowChrome 과 같은 모양). DWM 은 지정한 색을 활성 · 비활성 모두에 쓰므로
+    // 활성이 바뀔 때마다(eventFilter ActivationChange) 다시 칠한다. 단추 기호는 바탕에 맞춰 어두운 모드로 고른다.
     const bool tinted = hasNavyVariant(m_design) && m_coloredTitleBar;
-    const BOOL dark = (tinted || (isDarkVariant(m_effective) && m_darkTitleBar)) ? TRUE : FALSE;
+    const bool neutral = tinted && m_design == Design::PaperFluent && !window->isActiveWindow();
+    const BOOL dark = (neutral ? isDarkVariant(m_effective)
+                               : (tinted || (isDarkVariant(m_effective) && m_darkTitleBar))) ? TRUE : FALSE;
     ::DwmSetWindowAttribute(hwnd, kUseImmersiveDarkMode, &dark, sizeof(dark));
 
+    const auto colorRef = [](const QColor &c) { return COLORREF(RGB(c.red(), c.green(), c.blue())); };
     COLORREF caption = kColorDefault;
     COLORREF text = kColorDefault;
     COLORREF border = kColorDefault;
-    if (tinted) {
+    if (neutral) {
+        const ThemeColors &tc = themeColorsFor(window);
+        caption = colorRef(tc[Token::Surface]);
+        text = colorRef(tc[Token::Fg2]);
+        border = colorRef(tc[Token::Line]);
+    } else if (tinted) {
         const QColor frame = m_design == Design::Watercolor ? watercolorChrome(m_effective).frame
                                                             : paperFluentTitleColor(m_effective);
-        caption = border = RGB(frame.red(), frame.green(), frame.blue());
+        caption = border = colorRef(frame);
         text = RGB(0xFF, 0xFF, 0xFF);
     }
     // Windows 10에서는 실패하고 아무 일도 일어나지 않는다.

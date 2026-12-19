@@ -1,4 +1,5 @@
 ﻿#include "DockInternal_p.h"
+#include <fmstyle/StyleProps.h>
 #include <fmstyle/ThemeManager.h>
 
 #include <QApplication>
@@ -44,6 +45,7 @@ DockTab::DockTab(DockWidget *dock, DockTabBar *bar)
 {
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::NoFocus);
+    setProperty(fs::props::kDockTab, true);  // 스타일이 비활성 영역 탭을 채운다(종이색 --tabq)
     setFont(tabFontOf(bar));
     m_close = new TabCloseButton(this);
     connect(m_close, &QAbstractButton::clicked, this, [this] {
@@ -82,7 +84,7 @@ bool DockTab::showsClose() const
 int DockTab::trailingWidth() const
 {
     int w = 0;
-    if (m_dock && m_dock->isDocument() && m_dock->isModified())
+    if (m_dock && ((m_dock->isDocument() && m_dock->isModified()) || !m_dock->errorText().isEmpty()))
         w += kDot + (showsClose() ? kDotGap : 0);
     if (showsClose())
         w += m_close->sizeHint().width();
@@ -168,8 +170,10 @@ void DockTab::updateState()
     const bool close = showsClose();
     m_close->setVisible(close);
     m_close->setSelectedTab(m_current);
-    setToolTip(m_dock->title());
-    setAccessibleName(m_dock->title());
+    // 오류 점은 색으로만 보이므로 도구 설명 · 접근성 이름에 글로 남긴다.
+    const QString label = m_dock->errorText().isEmpty() ? m_dock->title() : m_dock->title() + u" · "_s + m_dock->errorText();
+    setToolTip(label);
+    setAccessibleName(label);
     updateGeometry();
     QResizeEvent fake(size(), size());
     resizeEvent(&fake);
@@ -198,15 +202,16 @@ void DockTab::paintEvent(QPaintEvent *)
     initStyleOption(&opt);
     style()->drawControl(QStyle::CE_TabBarTabShape, &opt, &p, this);
     style()->drawControl(QStyle::CE_TabBarTabLabel, &opt, &p, this);
-    if (m_dock && m_dock->isDocument() && m_dock->isModified()) {
-        // 고친 문서 점 — 닫기 단추 왼쪽(없으면 오른쪽 끝)
+    const bool error = m_dock && !m_dock->errorText().isEmpty();
+    if (m_dock && ((m_dock->isDocument() && m_dock->isModified()) || error)) {
+        // 고친 문서 점 · 오류 점(--danger, 오류가 우선) — 닫기 단추 왼쪽(없으면 오른쪽 끝)
         QRect slot = style()->subElementRect(QStyle::SE_TabBarTabRightButton, &opt, this);
         if (!slot.isValid())
             slot = QRect(width() - trailingWidth() - 8, 0, trailingWidth(), height());
         const QRect dot(slot.left(), slot.center().y() - kDot / 2 + 1, kDot, kDot);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
-        p.setBrush(colorsOf(this)[fs::Token::Fg2]);
+        p.setBrush(colorsOf(this)[error ? fs::Token::Danger : fs::Token::Fg2]);
         p.drawEllipse(dot);
     }
 }

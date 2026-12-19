@@ -14,6 +14,7 @@
 #include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
 #include <QApplication>
+#include <QBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -62,6 +63,9 @@ constexpr int kInputHeight = 30;
 constexpr int kInputPadX = 10;
 constexpr int kComboArrowWidth = 28;
 constexpr int kSpinButtonWidth = 20;
+// 스핀 단추 칸과 오른쪽 테두리 사이. 칸 가운데(= 화살표)를 콤보 상자 꺾쇠와 같은 세로줄(오른쪽 끝에서 15)에 둔다 —
+// 설정 카드처럼 콤보 · 스핀이 아래위로 놓이면 화살표 줄이 맞아야 고르게 보인다(12-19 사용자 지적).
+constexpr int kSpinButtonInset = 5;
 constexpr int kMenuButtonIndicator = 16;  // 분할 도구 단추의 메뉴 칸
 constexpr int kToolDropDown = 14;         // 메뉴 달린 도구 단추(분할 아님)의 꺾쇠 자리
 constexpr int kIndicator = 16;
@@ -110,25 +114,61 @@ constexpr qreal kPaperRadius = 6.0;        // 단추 · 입력 · 콤보
 constexpr qreal kPaperCardRadius = 8.0;    // 카드 · 메뉴 · 팝업
 constexpr qreal kPaperSmallRadius = 4.0;   // 커서 · 탭 위쪽 · 도구 설명
 constexpr int kSoftListInset = 10;         // 연한 선택 목록: 지시 막대(2 + 3) 뒤 글자까지 띄움
-constexpr int kPaperButtonHeight = 28;
+// Carbon 시안(12-19 결정 1): 종이색 컨트롤 높이 3단 — xs 24 · sm 32 · md 40. 단추 · 입력 · 콤보 · 스핀 · 탭 ·
+// 목록 머리글 · 메뉴 항목은 sm 32(SPEC 규칙 4, hc-carbon-v11.css .btn · .fld · .tab · .lh · .mi). 작은 단추(xs)는 그대로.
+constexpr int kPaperButtonHeight = 32;
 constexpr int kPaperButtonHeightSmall = 24;
 constexpr int kPaperButtonHeightSmallDialog = 26;
-constexpr int kPaperInputHeight = 28;
-constexpr int kPaperInputHeightDialog = 30;
-constexpr int kPaperTabHeight = 30;
+constexpr int kPaperInputHeight = 32;
+constexpr int kPaperInputHeightDialog = 32;
+constexpr int kPaperTabHeight = 32;
 // 시안3 파일 패널 탭(fmPanelTabs): 비활성 탭은 선택 탭보다 3 px 낮은 채운 탭, 탭 사이 2,
 // 위치 종류 아이콘은 왼쪽 12 · 아이콘 16 · 간격 6 뒤에 글자.
 constexpr int kPanelTabGap = 2;
 constexpr int kPanelTabDrop = 3;
 constexpr int kPanelTabIconX = 12;
 constexpr int kPanelTabIconGap = 6;
-constexpr int kPaperHeaderHeight = 24;
+constexpr int kPaperHeaderHeight = 32;     // 일반 목록 · 트리 · 표 머리글(평면 머리글 포함). HC 파일 목록 머리글 40은 HC가 따로 정한다
 constexpr int kPaperItemMinHeight = 22;
-constexpr int kPaperMenuBarItemHeight = 26;
+// 메뉴 막대(시안 .menu): 항목 32 · 좌우 12, 막대 좌우 8 · 위아래 0(막대 = 항목 높이 32). 항목 사이는 기본 0 —
+// Editor · Viewer · Compare 메뉴 줄(.row gap 0). HC 메뉴 · 도구 줄(.mrow gap 8)은 막대에 fmMenuBarItemSpacing 을 건다.
+constexpr int kPaperMenuBarItemHeight = 32;
+constexpr int kPaperMenuBarItemPadX = 12;
+constexpr int kPaperMenuBarHMargin = 8;
+// 시안 .seg(xs 24 · 조각 좌우 12 · 12 px) — 패널 도구 줄 · 시스템 보기 도구 줄의 작은 세그먼트(fmSize=compact)
+constexpr int kPaperSegmentHeightCompact = 24;
+constexpr int kPaperSegmentPadXCompact = 12;
+constexpr int kPaperMenuItemHeight = 32;   // 메뉴 · 문맥 메뉴 항목(.mi 32)
+constexpr qreal kPaperMenuShortcutPx = 12; // 단축키 글자 12/16(.mi .k) — 색은 보조 글자(--th = Fg3) 그대로
 constexpr int kPaperProgressThickness = 8;
 
 qreal radiusOf(const ThemeColors &tc) { return tc.isPaperFluent() ? kPaperRadius : kRadius; }
 qreal cardRadiusOf(const ThemeColors &tc) { return tc.isPaperFluent() ? kPaperCardRadius : kCardRadius; }
+
+// 메뉴 항목의 체크 · 아이콘 열과 글자 자리(항목 왼쪽 기준).
+// 시안3에서 아이콘이 있는 메뉴(maxIconWidth > 0)는 시안 12차 메뉴(.mi: 안쪽 여백 16 · 아이콘 칸 16 · 간격 8)처럼
+// 판 안쪽에서 아이콘 x16 · 글자 x40. 항목은 판 테두리 안쪽에서 메뉴 가로 여백(PM_MenuHMargin)만큼 들어가 시작하므로
+// 그만큼 뺀다. 아이콘이 없는 메뉴와 다른 디자인은 예전 자리(왼쪽 6 + 열 20 + 간격 8)를 그대로 쓴다.
+constexpr int kPaperMenuIconX = 16;
+constexpr int kPaperMenuIconGap = 8;
+constexpr int kPaperMenuTextX = kPaperMenuIconX + 16 + kPaperMenuIconGap;
+
+struct MenuColumns
+{
+    int iconLeft;
+    int iconWidth;
+    int textLeft;
+    bool slot;  // 시안 12차 아이콘 칸
+};
+
+MenuColumns menuColumns(const QStyle *style, const QStyleOptionMenuItem *mi, const QWidget *w, const ThemeColors &tc)
+{
+    if (tc.isPaperFluent() && mi->maxIconWidth > 0) {
+        const int margin = style->pixelMetric(QStyle::PM_MenuHMargin, mi, w);
+        return {kPaperMenuIconX - margin, 16, kPaperMenuTextX - margin, true};
+    }
+    return {6, 20, 6 + 20 - 1 + 8, false};
+}
 
 int inputHeight(const QWidget *w, bool paper)
 {
@@ -150,12 +190,12 @@ int progressThickness(const QWidget *w, bool paper)
     return paper ? kPaperProgressThickness : kProgressThickness;
 }
 
-int segmentHeight(const QWidget *w)
+int segmentHeight(const QWidget *w, bool paper)
 {
     switch (sizeVariant(w)) {
     case SizeVariant::Mini: return kSegmentHeightMini;
     case SizeVariant::Small: return kSegmentHeightSmall;
-    case SizeVariant::Compact: return kSegmentHeightCompact;
+    case SizeVariant::Compact: return paper ? kPaperSegmentHeightCompact : kSegmentHeightCompact;
     case SizeVariant::Normal:
     case SizeVariant::Thin:
     case SizeVariant::Thick: break;
@@ -163,12 +203,12 @@ int segmentHeight(const QWidget *w)
     return density(w) == Density::Dialog ? kSegmentHeightDialog : kButtonHeightSmall;
 }
 
-int segmentPadX(const QWidget *w)
+int segmentPadX(const QWidget *w, bool paper)
 {
     switch (sizeVariant(w)) {
     case SizeVariant::Mini: return kSegmentPadXMini;
     case SizeVariant::Small: return kSegmentPadXSmall;
-    case SizeVariant::Compact: return kSegmentPadXCompact;
+    case SizeVariant::Compact: return paper ? kPaperSegmentPadXCompact : kSegmentPadXCompact;
     case SizeVariant::Normal:
     case SizeVariant::Thin:
     case SizeVariant::Thick: break;
@@ -474,7 +514,7 @@ void drawSwitch(QPainter *p, const QRect &rect, QStyle::State s, const ThemeColo
     p->restore();
 }
 
-/// 시안3 단추: 1 px 테두리 + 아래 1 px 그림자. 보통 단추는 입력칸과 같은 틀의 단색(창 + 글자색 4 %),
+/// 시안3 단추: 1 px 테두리 + 안쪽 그림자 선. 보통 단추는 입력칸과 같은 틀의 단색(창 + 글자색 4 %),
 /// 기본 · 위험은 채움 워시. 누름은 그림자 없이 납작하게(보통 단추는 입력칸 바탕), 켠 토글은 연한 강조 바탕.
 void drawPaperButton(QPainter *p, const QRectF &rect, QStyle::State s, ButtonRole role, const ThemeColors &tc)
 {
@@ -507,7 +547,11 @@ void drawPaperButton(QPainter *p, const QRectF &rect, QStyle::State s, ButtonRol
         top = bottom = enabled ? tc[T::AccentSoft] : mix(tc[T::AccentSoft], tc[T::Win], 0.5);
     }
     const qreal radius = kPaperRadius;
-    const QRectF body = rect.adjusted(0, 0, 0, -1);  // 아래 1 px은 그림자 자리
+    // 몸체는 위젯 높이 전체 — 옆 입력칸과 위아래 테두리가 같은 줄에 온다. 예전에는 아래 1 px을 바깥 그림자
+    // 자리로 비워 몸체가 1 px 짧게 보였다. 그림자는 아래 테두리 바로 위 한 줄로 옮겨 누를 수 있게 보이는 것만 남긴다
+    // (12-19 사용자 결정 2안, 시안 ButtonBody 보드).
+    const QRectF body = rect;
+    const bool innerShadow = enabled && !pressed;
     if (!enabled) {
         if (!on)
             top = bottom = mix(tc[T::Btn], tc[T::Win], 0.5);
@@ -522,12 +566,20 @@ void drawPaperButton(QPainter *p, const QRectF &rect, QStyle::State s, ButtonRol
             top = mix(top, tc[T::Fg], hoverAmount);
             bottom = mix(bottom, tc[T::Fg], hoverAmount);
         }
-        fillRounded(p, body.translated(0, 1), radius, x.shadow);
     }
     QLinearGradient wash(body.topLeft(), body.bottomLeft());
     wash.setColorAt(0, top);
     wash.setColorAt(1, bottom);
     fillRounded(p, body, radius, wash);
+    if (innerShadow) {
+        // 테두리(마지막 줄) 바로 위 한 줄. 둥근 모서리 안쪽만 — 모서리 곡선과 겹치지 않는다.
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, true);
+        p->setPen(QPen(x.shadow, 1.0, Qt::SolidLine, Qt::FlatCap));
+        const qreal y = body.bottom() - 1.0;
+        p->drawLine(QPointF(body.left() + radius, y), QPointF(body.right() - radius, y));
+        p->restore();
+    }
     strokeRounded(p, body, radius, border);
 }
 
@@ -539,8 +591,10 @@ bool softSelection(const QWidget *w, const ThemeColors &tc)
     return tc.isPaperFluent() && ((tree && tree->rootIsDecorated()) || boolProp(w, props::kSoftSelection));
 }
 
-/// 시안3 제목 띠 높이 — 제목 글자 + 위아래 여백(보드의 .pf-card h3: 13 px semibold, 10 px 위아래).
-constexpr int kPaperCardHeader = 36;
+/// 시안3 제목 띠 높이 — Carbon 시안 카드 머리(.card > .ch): 40, 제목은 본문 글자(15 px) semibold · 왼쪽 16.
+/// (이전 보드 .pf-card h3: 36 · 13 px)
+constexpr int kPaperCardHeader = 40;
+constexpr int kPaperCardTitleX = 16;
 
 bool paperTitledGroup(const QStyleOptionGroupBox *gb, const ThemeColors &tc)
 {
@@ -559,6 +613,104 @@ QColor itemSelectionColor(const QStyleOption *opt, const QWidget *w, const Theme
 bool paperPanelTabs(const QStyleOptionTab *tab, const QWidget *w, const ThemeColors &tc)
 {
     return tc.isPaperFluent() && tabSide(tab->shape) == TabSide::North && boolProp(w, props::kPanelTabs);
+}
+
+/// 종이색 QTabBar 탭 사이 틈(시안 9b 4차 — .utab · .dtab margin-right 2). 탭은 줄 방향 끝 2 px 을 틈으로 품고
+/// 몸 · 글자 · 탭 단추는 그 앞까지. 파일 패널 탭 막대도 같은 틈이다. 도크 탭(fmdock DockTab · SideTab)은 fmdock 이
+/// 탭 크기 · 간격을 따로 재므로 제외한다.
+int paperTabGap(const QWidget *w, const ThemeColors &tc)
+{
+    return tc.isPaperFluent() && qobject_cast<const QTabBar *>(w) ? kPanelTabGap : 0;
+}
+
+/// 탭 사각형에서 줄 방향 끝의 틈을 뺀다(가로 탭은 오른쪽, 세로 탭은 아래).
+QRect withoutTabGap(const QRect &rect, QTabBar::Shape shape, int gap)
+{
+    return isVerticalTab(tabSide(shape)) ? rect.adjusted(0, 0, 0, -gap) : rect.adjusted(0, 0, -gap, 0);
+}
+
+/// Carbon 시안 바닥 줄(.df, 12-19): [보조 단추…] 빈칸 [취소 · 적용 · 주 단추]. QDialogButtonBox 의 Windows 배치
+/// (확인 · 취소 · 적용 — 주 단추가 왼쪽)를 종이색에서만 이 순서로 다시 놓는다. Qt 의 다른 배치(Gnome 은 적용 · 취소 · 확인,
+/// Mac 은 적용을 왼쪽으로)로는 같은 순서가 나오지 않는다.
+/// - 왼쪽(보조): 도움말 · 초기화(기본값) · 동작 단추. 오른쪽: 위험(저장 안 함) · 취소/닫기 · 적용 · 그 밖 확인 · 주 단추.
+/// - 주 단추 = fmRole primary(앱이 표시) → 첫 확인(Accept) 단추. 동작 단추라도 주 단추면 오른쪽 끝(검색 · 설정 복사).
+/// - 예 · 아니요가 있는 상자(메시지 상자)는 Windows 순서(예 · 아니요 · 취소)를 그대로 둔다.
+/// 기본 단추(Enter) · Esc · 단축키는 단추 · 상자 역할에 걸려 있어 순서와 상관없다. Tab 순서 · 포커스 대리는 Qt(layoutButtons)처럼 보이는 순서를
+/// 따른다(왼쪽 → 오른쪽) — 본문 마지막 칸 다음이 바닥 첫 단추. 처음 포커스는 그대로: 본문에 입력이 없으면 QDialog 가 기본 단추에 준다.
+/// 상자가 다시 배치하면(단추 추가 · 스타일 바뀜 — Qt 가 Windows 순서로 되돌린다) 앱 이벤트 필터가 LayoutRequest · Show 에서 다시 놓는다.
+void orderPaperDialogButtons(QDialogButtonBox *box)
+{
+    auto *row = qobject_cast<QBoxLayout *>(box->layout());
+    if (!row || box->orientation() != Qt::Horizontal || box->centerButtons())
+        return;
+    const QList<QAbstractButton *> buttons = box->buttons();
+    if (buttons.isEmpty())
+        return;
+    QAbstractButton *primary = nullptr;
+    for (QAbstractButton *b : buttons) {
+        const QDialogButtonBox::ButtonRole role = box->buttonRole(b);
+        if (role == QDialogButtonBox::YesRole || role == QDialogButtonBox::NoRole)
+            return;
+        if (!primary && buttonRole(b) == ButtonRole::Primary)
+            primary = b;
+    }
+    // 기본 단추(isDefault)로는 고르지 않는다 — 대화상자에서 자동 기본 단추는 포커스를 받은 단추가 잠깐 기본이 되어
+    // '모두 복사' · '업데이트 확인…' 같은 동작 단추가 주 단추로 오른쪽 끝에 가 버린다.
+    for (QAbstractButton *b : buttons) {
+        if (primary)
+            break;
+        if (box->buttonRole(b) == QDialogButtonBox::AcceptRole)
+            primary = b;
+    }
+    // 묶음 순위: 0 ~ 2 왼쪽(도움말 · 초기화 · 동작), 3 ~ 7 오른쪽(위험 · 취소 · 적용 · 확인 · 주 단추). 같은 묶음 안은 지금 순서.
+    const auto rank = [&](QWidget *w) {
+        auto *b = qobject_cast<QAbstractButton *>(w);
+        if (!b || !buttons.contains(b))
+            return 6;
+        if (b == primary)
+            return 7;
+        switch (box->buttonRole(b)) {
+        case QDialogButtonBox::HelpRole: return 0;
+        case QDialogButtonBox::ResetRole: return 1;
+        case QDialogButtonBox::ActionRole: return 2;
+        case QDialogButtonBox::DestructiveRole: return 3;
+        case QDialogButtonBox::RejectRole: return 4;
+        case QDialogButtonBox::ApplyRole: return 5;
+        default: return 6;
+        }
+    };
+    QList<QWidget *> current;
+    QList<int> spacers;
+    for (int i = 0; i < row->count(); ++i) {
+        if (QWidget *w = row->itemAt(i)->widget())
+            current.append(w);
+        else
+            spacers.append(i);
+    }
+    QList<QWidget *> wanted = current;
+    std::stable_sort(wanted.begin(), wanted.end(), [&](QWidget *a, QWidget *b) { return rank(a) < rank(b); });
+    const qsizetype left = std::count_if(wanted.cbegin(), wanted.cend(), [&](QWidget *w) { return rank(w) <= 2; });
+    // Tab 순서: 단추끼리만 잇는다 — 첫 단추 뒤로 나머지를 차례로 옮기면 첫 단추가 묶음의 맨 앞 자리(본문 마지막 칸 다음)에 선다.
+    // 상자 앞 위젯과 잇지 않는다(포커스를 받지 않는 상자 · 묶음 위젯에는 setTabOrder 가 듣지 않는다).
+    const auto chainTabs = [&] {
+        box->setFocusProxy(wanted.first());
+        for (qsizetype i = 1; i < wanted.size(); ++i)
+            QWidget::setTabOrder(wanted.at(i - 1), wanted.at(i));
+    };
+    if (wanted == current && spacers.size() == 1 && spacers.first() == left) {
+        chainTabs();
+        return;  // 이미 시안 순서 — 배치를 다시 놓으면 LayoutRequest 가 되풀이된다
+    }
+    while (QLayoutItem *item = row->takeAt(0))
+        delete item;  // 단추 위젯은 상자가 그대로 가진다(QWidgetItem 만 지운다)
+    for (qsizetype i = 0; i < wanted.size(); ++i) {
+        if (i == left)
+            row->addStretch();
+        row->addWidget(wanted.at(i));
+    }
+    if (left == wanted.size())
+        row->addStretch();
+    chainTabs();
 }
 
 /// 패널 활성 속성(fmPaneActive)이 위쪽 어디에도 없으면 일반 탭 위젯 — 선택 탭 밑줄을 늘 강조색으로.
@@ -653,13 +805,16 @@ void FmStyle::polish(QWidget *widget)
         widget->setAttribute(Qt::WA_TranslucentBackground, true);
 #endif
 
-    // 목업: 열 머리글과 탭은 12 px. 앱에서 따로 글꼴을 준 위젯은 건드리지 않는다
+    // 목업: 열 머리글과 탭은 12 px. 종이색은 Carbon 시안 글자 체계(SPEC 규칙 5 — .lh · .tab · .utab 은 본문 15 px)를
+    // 따라 본문 크기. 앱에서 따로 글꼴을 준 위젯은 건드리지 않는다
     // (스타일이 준 글꼴은 fmStyledFont로 표시해 두어 디자인을 바꿀 때 다시 건다).
     if ((qobject_cast<QHeaderView *>(widget) || qobject_cast<QTabBar *>(widget))
         && (!widget->testAttribute(Qt::WA_SetFont) || boolProp(widget, props::kStyledFont))) {
         const auto apply = [widget] {
+            // 파일 패널 탭 막대(fmPanelTabs)도 본문 크기(시안 main .tab — 탭 줄 32 는 PanelTabStrip 이 탭 글자 높이로 잰다)
+            const bool body = themeColorsFor(widget).isPaperFluent();
             if (boolProp(widget, props::kStyledFont))
-                widget->setFont(pixelFont(widget->font(), 12, widget->font().weight()));
+                widget->setFont(pixelFont(widget->font(), body ? 15 : 12, widget->font().weight()));
         };
         widget->setProperty(props::kStyledFont, true);
         apply();
@@ -672,6 +827,8 @@ void FmStyle::polish(QWidget *widget)
     polishItemView(widget);
     polishCalendarPart(widget);
     polishDockButton(widget);
+    if (auto *box = qobject_cast<QDialogButtonBox *>(widget); box && colors(box).isPaperFluent())
+        orderPaperDialogButtons(box);
 }
 
 void FmStyle::unpolish(QWidget *widget)
@@ -731,6 +888,12 @@ bool FmStyle::eventFilter(QObject *watched, QEvent *event)
     case QEvent::WindowDeactivate:
     case QEvent::FocusOut:
         setAltDown(false, watched);
+        break;
+    case QEvent::LayoutRequest:
+    case QEvent::Show:
+        // 종이색 바닥 단추 순서 — QDialogButtonBox 가 다시 배치(단추 추가 · 스타일 바뀜)하면 Windows 순서로 돌아가므로 다시 놓는다
+        if (auto *box = qobject_cast<QDialogButtonBox *>(watched); box && colors(box).isPaperFluent())
+            orderPaperDialogButtons(box);
         break;
     default:
         break;
@@ -896,7 +1059,15 @@ void FmStyle::drawToolPanel(const QStyleOption *option, QPainter *p, const QWidg
 void FmStyle::drawToolButton(const QStyleOptionComplex *option, QPainter *p, const QWidget *w) const
 {
     const auto *tb = qstyleoption_cast<const QStyleOptionToolButton *>(option);
-    if (!tb || !dockButtonKind(w).isEmpty() || !segmentOf(w).isEmpty()) {
+    if (tb && dockButtonKind(w).isEmpty() && !segmentOf(w).isEmpty()) {
+        // 세그먼트 조각은 도구 막대의 자동 올림 단추여도 늘 틀(테두리 · 워시)을 그린다 — 시안 .seg. 바탕 스타일은 자동 올림
+        // 단추에 마우스를 올리기 전에는 판을 그리지 않아, 켜진 조각만 테두리가 보였다.
+        QStyleOptionToolButton panel = *tb;
+        panel.state = (panel.state & ~State_AutoRaise) | State_Raised;
+        QProxyStyle::drawComplexControl(CC_ToolButton, &panel, p, w);
+        return;
+    }
+    if (!tb || !dockButtonKind(w).isEmpty()) {
         QProxyStyle::drawComplexControl(CC_ToolButton, option, p, w);
         return;
     }
@@ -1022,12 +1193,21 @@ void FmStyle::drawTabShape(const QStyleOption *option, QPainter *p, const QWidge
         return;
     }
     if (tc.isPaperFluent()) {
-        // 시안3 밑줄 탭: 선택 = 목록 바탕(위 모서리 4) + 아래 2 px 밑줄(비활성 패널은 테두리 색), 마우스 올림 = 옅은 겹침
+        // 시안3 밑줄 탭: 선택 = 목록 바탕(위 모서리 4) + 아래 2 px 밑줄(비활성 패널은 테두리 색).
+        // QTabBar(대화상자 · 설정 탭)의 비활성 탭은 --tabq(창 바탕 + 글자색 6 %, 마우스 올림 10 %) 채움 + 위 모서리 4 —
+        // 시안 9b(4차): 밑줄만으로는 비활성 탭이 아래 내용의 레이블과 구별되지 않는다. 줄 방향 끝 2 px 은 탭 사이 틈.
+        // fmdock 영역 탭(fmDockTab)도 같은 채움 — 시안 9b · 9c 의 비활성 .dtab. 도크 탭 사이 2 px 은 탭 줄(DockTabBar, tabGap)이 둔다.
+        // 선택 탭 · 포커스 영역 강조선 · × 규칙은 그대로. 자동 숨김 사이드바 탭(SideTab)은 마우스 올림 겹침만.
+        const int gap = paperTabGap(w, tc);
+        const QRectF body = r.adjusted(0, 0, -gap, 0);
+        const bool hot = hover && (tab->state & State_Enabled);
         if (selected) {
-            p->fillPath(topRoundedPath(r, kPaperSmallRadius), tc[T::Surface]);
+            p->fillPath(topRoundedPath(body, kPaperSmallRadius), tc[T::Surface]);
             const bool lit = paneActiveProperty(w) || !hasPaneProperty(w);
-            p->fillRect(QRectF(r.left(), r.bottom() - 2.0, r.width(), 2.0), lit ? tc[T::Accent] : tc[T::BtnLine]);
-        } else if (hover && (tab->state & State_Enabled)) {
+            p->fillRect(QRectF(body.left(), body.bottom() - 2.0, body.width(), 2.0), lit ? tc[T::Accent] : tc[T::BtnLine]);
+        } else if (gap > 0 || boolProp(w, props::kDockTab)) {
+            p->fillPath(topRoundedPath(body, kPaperSmallRadius), mix(tc[T::Win], tc[T::Fg], hot ? 0.10 : 0.06));
+        } else if (hot) {
             p->fillPath(topRoundedPath(r.adjusted(0, 2, 0, 0), kPaperSmallRadius), overlay(tc[T::Fg], 0.05));
         }
         p->restore();
@@ -1084,8 +1264,10 @@ void FmStyle::drawHeaderSection(const QStyleOption *option, QPainter *p, const Q
     }
     if (h->orientation == Qt::Horizontal) {
         p->fillRect(QRect(r.left(), r.bottom(), r.width(), 1), tc[T::Line]);
+        // 칸 구분선: 시안3은 구분선(--line) — 그리드 색(--grid)은 머리글 워시(--head → --alt)와 거의 같아 보이지 않는다
+        // (Carbon 시안 9b: 열 머리글 칸 사이 구분선).
         if (h->position != QStyleOptionHeader::End && h->position != QStyleOptionHeader::OnlyOneSection)
-            p->fillRect(QRect(r.right(), r.top(), 1, r.height() - 1), tc[T::Grid]);
+            p->fillRect(QRect(r.right(), r.top(), 1, r.height() - 1), tc.isPaperFluent() ? tc[T::Line] : tc[T::Grid]);
     } else {
         p->fillRect(QRect(r.right(), r.top(), 1, r.height()), tc[T::Line]);
         p->fillRect(QRect(r.left(), r.bottom(), r.width() - 1, 1), tc[T::Grid]);
@@ -1142,8 +1324,9 @@ void FmStyle::drawMenuItem(const QStyleOption *option, QPainter *p, const QWidge
     if (selected)
         fillRounded(p, QRectF(r).adjusted(0, 1, 0, -1), radiusOf(tc), overlay(tc[T::Fg], 0.07));
 
-    // 체크 · 아이콘 열
-    const QRect column(r.left() + 6, r.top(), 20, r.height());
+    // 체크 · 아이콘 열. 시안3에서 아이콘이 있는 메뉴(maxIconWidth)는 시안 12차 칸 — menuColumns 참고
+    const MenuColumns columns = menuColumns(proxy(), mi, w, tc);
+    const QRect column(r.left() + columns.iconLeft, r.top(), columns.iconWidth, r.height());
     const bool checkable = mi->checkType != QStyleOptionMenuItem::NotCheckable;
     if (checkable && mi->checked) {
         if (mi->checkType == QStyleOptionMenuItem::Exclusive) {
@@ -1160,8 +1343,8 @@ void FmStyle::drawMenuItem(const QStyleOption *option, QPainter *p, const QWidge
         }
     } else if (!mi->icon.isNull()) {
         const QIcon::Mode mode = enabled ? QIcon::Normal : QIcon::Disabled;
-        mi->icon.paint(p, QRect(column.center().x() - 8, column.center().y() - 8, 16, 16),
-                       Qt::AlignCenter, mode);
+        const int iconX = columns.slot ? column.left() : column.center().x() - 8;
+        mi->icon.paint(p, QRect(iconX, column.center().y() - 8, 16, 16), Qt::AlignCenter, mode);
     }
 
     // 글자 · 단축키
@@ -1172,7 +1355,7 @@ void FmStyle::drawMenuItem(const QStyleOption *option, QPainter *p, const QWidge
         text = text.left(tab);
     }
     const bool subMenu = mi->menuItemType == QStyleOptionMenuItem::SubMenu;
-    const int left = column.right() + 8;
+    const int left = r.left() + columns.textLeft;
     const QRect textRect(left, r.top(), r.right() - 12 - left - (subMenu ? 12 : 0), r.height());
 
     int flags = Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine | Qt::TextShowMnemonic;
@@ -1184,6 +1367,9 @@ void FmStyle::drawMenuItem(const QStyleOption *option, QPainter *p, const QWidge
     p->setPen(enabled ? tc[T::Fg] : tc[T::Fg3]);
     p->drawText(textRect, flags, text);
     if (!shortcut.isEmpty()) {
+        // 시안(.mi .k): 종이색은 단축키를 보조 글자 12 px 로 — 명령 글자(15 px)보다 한 단계 작게 오른쪽 정렬
+        if (tc.isPaperFluent())
+            p->setFont(pixelFont(mi->font, kPaperMenuShortcutPx));
         p->setPen(enabled ? tc[T::Fg3] : mix(tc[T::Fg3], tc[T::Surface], 0.4));
         p->drawText(textRect, Qt::AlignVCenter | Qt::AlignRight | Qt::TextSingleLine, shortcut);
     }
@@ -1669,6 +1855,14 @@ void FmStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *option
         else
             drawToolPanel(option, p, w);
         return;
+    case PE_PanelStatusBar:
+        // 종이색 창 상태 표시줄(Carbon 시안 .sbar): 창 바탕 + 위 1 px 구분선 — 위의 기능 키 막대(--foot)와 띠를 나눈다
+        if (tc.isPaperFluent()) {
+            p->fillRect(option->rect, tc[T::Win]);
+            p->fillRect(QRect(option->rect.left(), option->rect.top(), option->rect.width(), 1), tc[T::Line]);
+            return;
+        }
+        break;
     case PE_FrameDockWidget: {
         // 떠 있는 도크(사용자 제목 줄) · 자동 숨김 펼친 창의 틀: 창 바탕 + 1 px 선
         const QRect r = option->rect;
@@ -2100,6 +2294,7 @@ void FmStyle::drawControl(ControlElement element, const QStyleOption *option, QP
                 return;
             }
             QStyleOptionTab copy = *tab;
+            copy.rect = withoutTabGap(tab->rect, tab->shape, paperTabGap(w, tc));  // 글자는 틈 앞 몸의 가운데
             const QColor fg = !(tab->state & State_Enabled) ? tc[T::Fg3] : selected ? tc[T::Fg] : tc[T::Fg2];
             copy.palette.setColor(QPalette::WindowText, fg);
             copy.palette.setColor(QPalette::ButtonText, fg);
@@ -2354,7 +2549,8 @@ void FmStyle::drawComplexControl(ComplexControl control, const QStyleOptionCompl
             wash.setColorAt(0, tc[T::Alt]);
             wash.setColorAt(1, tc[T::Surface]);
             p->fillRect(band, wash);
-            p->fillRect(QRectF(card.left(), card.top() + bandHeight - 1, card.width(), 1), tc[T::Grid]);
+            // 머리 아래 선: 시안 .ch 아래 선(--bs1 = Line)
+            p->fillRect(QRectF(card.left(), card.top() + bandHeight - 1, card.width(), 1), tc[T::Line]);
             p->restore();
             strokeRounded(p, card, kPaperCardRadius, tc[T::Line]);
             const QRect lr = proxy()->subControlRect(CC_GroupBox, gb, SC_GroupBoxLabel, w);
@@ -2363,7 +2559,7 @@ void FmStyle::drawComplexControl(ComplexControl control, const QStyleOptionCompl
                 flags |= Qt::TextHideMnemonic;
             p->save();
             QFont f = p->font();
-            f = pixelFont(f, 13);
+            f = pixelFont(f, 15);
             f.setWeight(QFont::DemiBold);
             p->setFont(f);
             p->setPen((gb->state & State_Enabled) ? tc[T::Fg] : tc[T::Fg3]);
@@ -2495,6 +2691,16 @@ QRect FmStyle::subElementRect(SubElement element, const QStyleOption *option, co
         }
         break;
 
+    case SE_TabBarTabLeftButton:
+    case SE_TabBarTabRightButton:
+        // 종이색 QTabBar 탭의 줄 방향 끝 2 px 은 탭 사이 틈 — 탭 단추(닫기 등) 자리는 그 앞 몸에서 잰다(글자는 CE_TabBarTabLabel 이 뺀다)
+        if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option); tab && paperTabGap(w, colors(w)) > 0) {
+            QStyleOptionTab body(*tab);
+            body.rect = withoutTabGap(tab->rect, tab->shape, paperTabGap(w, colors(w)));
+            return QProxyStyle::subElementRect(element, &body, w);
+        }
+        break;
+
     case SE_HeaderArrow:
         if (const auto *h = qstyleoption_cast<const QStyleOptionHeader *>(option)) {
             // 목업: 정렬 꺾쇠는 이름 바로 뒤 (표 머리글은 가운데 맞춤이 기본)
@@ -2568,17 +2774,17 @@ QRect FmStyle::subControlRect(ComplexControl control, const QStyleOptionComplex 
                 break;
             case SC_SpinBoxEditField:
                 res = QRect(r.left() + kInputPadX, r.top() + 2,
-                            r.width() - kInputPadX - (buttons ? kSpinButtonWidth + 2 : kInputPadX), r.height() - 4);
+                            r.width() - kInputPadX - (buttons ? kSpinButtonWidth + kSpinButtonInset + 1 : kInputPadX), r.height() - 4);
                 break;
             case SC_SpinBoxUp:
                 if (!buttons)
                     return QRect();
-                res = QRect(r.right() - kSpinButtonWidth - 1, r.top() + 2, kSpinButtonWidth, half);
+                res = QRect(r.right() - kSpinButtonWidth - kSpinButtonInset, r.top() + 2, kSpinButtonWidth, half);
                 break;
             case SC_SpinBoxDown:
                 if (!buttons)
                     return QRect();
-                res = QRect(r.right() - kSpinButtonWidth - 1, r.top() + 2 + half, kSpinButtonWidth,
+                res = QRect(r.right() - kSpinButtonWidth - kSpinButtonInset, r.top() + 2 + half, kSpinButtonWidth,
                             r.height() - 4 - half);
                 break;
             default:
@@ -2634,10 +2840,10 @@ QRect FmStyle::subControlRect(ComplexControl control, const QStyleOptionComplex 
             switch (sc) {
             case SC_GroupBoxCheckBox:
             case SC_GroupBoxLabel: {
-                // 띠 안 왼쪽 14, 세로 가운데. 굵은 13 px 제목이 들어가도록 글자 여유 16
+                // 띠 안 왼쪽 16, 세로 가운데. 굵은 15 px 제목이 들어가도록 글자 여유 16
                 QStyleOptionGroupBox band = *gb;
                 const int lineHeight = gb->fontMetrics.height();
-                band.rect = QRect(r.left() + 14, r.top() + (bandHeight - lineHeight) / 2, r.width() - 28, lineHeight);
+                band.rect = QRect(r.left() + kPaperCardTitleX, r.top() + (bandHeight - lineHeight) / 2, r.width() - 2 * kPaperCardTitleX, lineHeight);
                 return groupBoxTitleRect(&band, sc, kIndicator, 8, 16);
             }
             case SC_GroupBoxFrame:
@@ -2749,8 +2955,8 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
             const bool dialog = density(w) == Density::Dialog;
             const int smallHeight = paper() ? (dialog ? kPaperButtonHeightSmallDialog : kPaperButtonHeightSmall)
                                             : (dialog ? kButtonHeightSmallDialog : kButtonHeightSmall);
-            const int height = segment ? segmentHeight(w) : compact ? smallHeight : paper() ? kPaperButtonHeight : kButtonHeight;
-            const int padX = segment ? segmentPadX(w) : compact ? kButtonPadXSmall : kButtonPadX;
+            const int height = segment ? segmentHeight(w, paper()) : compact ? smallHeight : paper() ? kPaperButtonHeight : kButtonHeight;
+            const int padX = segment ? segmentPadX(w, paper()) : compact ? kButtonPadXSmall : kButtonPadX;
             if (b->text.isEmpty() && !b->icon.isNull())
                 return QSize(std::max(height, cs.width() + 16), height);
             const int minWidth = (segment || compact) ? 0 : kButtonMinWidth;
@@ -2764,11 +2970,11 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
     case CT_ToolButton: {
         const bool segment = !segmentOf(w).isEmpty();
         if (segment)
-            return QSize(cs.width() + 2 * segmentPadX(w) + 4, segmentHeight(w));
+            return QSize(cs.width() + 2 * segmentPadX(w, paper()) + 4, segmentHeight(w, paper()));
         const int dropDown = toolButtonHasDropDown(option) ? kToolDropDown - 2 : 0;
         const int side = paper() ? kPaperButtonHeight : kButtonHeight;
-        // 시안3 글자 도구 단추는 누름 단추와 같은 높이(글자 + 8, 최소 28) — 위아래 16이면 32가 되어
-        // 입력칸(28) 옆에서 2 px씩 넘친다. 같은 줄의 누름 단추와는 글꼴을 키워도 높이가 같다.
+        // 시안3 글자 도구 단추는 누름 단추와 같은 높이(글자 + 8, 최소 32 = 단추 · 입력칸 sm) — 위아래 16이면
+        // 큰 글꼴에서 입력칸보다 커진다. 같은 줄의 누름 단추와는 글꼴을 키워도 높이가 같다.
         const auto *tb = qstyleoption_cast<const QStyleOptionToolButton *>(option);
         const bool hasText = tb && tb->toolButtonStyle != Qt::ToolButtonIconOnly && !tb->text.isEmpty();
         const int padY = paper() && hasText ? 8 : 16;
@@ -2782,7 +2988,7 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
     case CT_SpinBox:
         if (const auto *sb = qstyleoption_cast<const QStyleOptionSpinBox *>(option)) {
             const bool buttons = sb->buttonSymbols != QAbstractSpinBox::NoButtons;
-            return QSize(cs.width() + kInputPadX + (buttons ? kSpinButtonWidth + 2 : kInputPadX),
+            return QSize(cs.width() + kInputPadX + (buttons ? kSpinButtonWidth + kSpinButtonInset + 1 : kInputPadX),
                          std::max(inputHeight(w, paper()), cs.height() + 4));
         }
         break;
@@ -2809,17 +3015,19 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
         if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
             // 선택 탭의 굵은 글자 여유 6. 세로 탭은 가로 · 세로가 바뀐다.
             const int height = std::max(paper() ? kPaperTabHeight : kTabHeight, tab->fontMetrics.height() + 8);
+            // 종이색 QTabBar 탭(파일 패널 탭 막대 포함)은 줄 방향 끝에 탭 사이 틈 2를 품는다(시안 9b .utab margin-right 2 ·
+            // 파일 패널은 마지막 탭 뒤 틈 + 줄 간격 2 = 새 탭 단추까지 4).
+            const int gap = paperTabGap(w, colors(w));
             if (isVerticalTab(tabSide(tab->shape)))
-                return QSize(height, cs.height() + 6);
-            // 시안3 파일 패널 탭은 오른쪽에 탭 사이 틈 2를 품는다(마지막 탭 뒤 틈 + 줄 간격 2 = 새 탭 단추까지 4).
-            return QSize(cs.width() + 6 + (paperPanelTabs(tab, w, colors(w)) ? kPanelTabGap : 0), height);
+                return QSize(height, cs.height() + 6 + gap);
+            return QSize(cs.width() + 6 + gap, height);
         }
         break;
     case CT_HeaderSection: {
         QSize s = QProxyStyle::sizeFromContents(type, option, cs, w);
         if (const auto *h = qstyleoption_cast<const QStyleOptionHeader *>(option);
             h && h->orientation == Qt::Horizontal)
-            s.setHeight(std::max(flatHeader(w) ? kHeaderHeightFlat : paper() ? kPaperHeaderHeight : kHeaderHeight, h->fontMetrics.height() + 4));
+            s.setHeight(std::max(paper() ? kPaperHeaderHeight : flatHeader(w) ? kHeaderHeightFlat : kHeaderHeight, h->fontMetrics.height() + 4));
         return s;
     }
     case CT_ItemViewItem: {
@@ -2838,16 +3046,18 @@ QSize FmStyle::sizeFromContents(ContentsType type, const QStyleOption *option, c
                 return QSize(cs.width(), 9);
             }
             const bool subMenu = mi->menuItemType == QStyleOptionMenuItem::SubMenu;
-            // 왼쪽 6 + 체크 열 20 + 간격 8 + 글자 + (단축키 앞 간격) + 오른쪽 12 + (하위 메뉴 꺾쇠)
-            int width = 6 + 20 + 8 + cs.width() + 12 + (subMenu ? 12 : 0);
+            // 왼쪽 6 + 체크 열 20 + 간격 8(시안3 아이콘 칸이면 판 안쪽 x40까지) + 글자 + (단축키 앞 간격) + 오른쪽 12 + (하위 메뉴 꺾쇠)
+            const MenuColumns columns = menuColumns(proxy(), mi, w, colors(w));
+            int width = (columns.slot ? columns.textLeft : 6 + 20 + 8) + cs.width() + 12 + (subMenu ? 12 : 0);
             if (mi->text.contains(u'\t') || mi->reservedShortcutWidth > 0)
                 width += 28;
             const int custom = intProp(w, props::kMenuItemHeight);  // fm::ui::Menu::setItemHeight
-            return QSize(width, std::max(custom > 0 ? custom : kMenuItemHeight, mi->fontMetrics.height() + 6));
+            const int design = paper() ? kPaperMenuItemHeight : kMenuItemHeight;
+            return QSize(width, std::max(custom > 0 ? custom : design, mi->fontMetrics.height() + 6));
         }
         break;
     case CT_MenuBarItem:
-        return QSize(menuBarItemContents(qstyleoption_cast<const QStyleOptionMenuItem *>(option), cs).width() + 20,
+        return QSize(menuBarItemContents(qstyleoption_cast<const QStyleOptionMenuItem *>(option), cs).width() + (paper() ? 2 * kPaperMenuBarItemPadX : 20),
                      std::max(paper() ? kPaperMenuBarItemHeight : kMenuBarItemHeight, option->fontMetrics.height() + 4));
 
     case CT_ProgressBar:
@@ -2895,7 +3105,8 @@ int FmStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const Q
     case PM_ScrollView_ScrollBarSpacing:
         return 0;
     case PM_TabBarTabHSpace:
-        return 2 * kTabPadX;
+        // 종이색 탭 좌우 여백 16(Carbon 시안 .tab · .utab padding 0 16)
+        return 2 * (paper() ? 16 : kTabPadX);
     case PM_TabBarTabVSpace:
         return 8;
     case PM_TabBarBaseOverlap:
@@ -2910,11 +3121,13 @@ int FmStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const Q
     case PM_MenuBarPanelWidth:
         return 0;
     case PM_MenuBarItemSpacing:
-        return 2;
+        // 종이색: 항목 사이 기본 0(Editor · Viewer · Compare .row), HC 메뉴 · 도구 줄은 막대 속성으로 8(.mrow gap)
+        return paper() ? intProp(w, props::kMenuBarItemSpacing) : 2;
     case PM_MenuBarHMargin:
-        return 6;
+        return paper() ? kPaperMenuBarHMargin : 6;
     case PM_MenuBarVMargin:
-        return 2;
+        // 종이색 막대는 항목 높이(32) 그대로 — 메뉴 줄 높이(Editor 32 · HC 40)는 앱이 막대를 담는 줄에서 정한다
+        return paper() ? 0 : 2;
     case PM_SmallIconSize:
     case PM_ToolBarIconSize:
     case PM_ButtonIconSize:

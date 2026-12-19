@@ -43,6 +43,12 @@ QSize SettingsDelegate::sizeHint(const QStyleOptionViewItem &o, const QModelInde
         const int line = QFontMetrics(fs::pixelFont(o.font, 12)).height();
         return {1, heading ? qMax(36, line + 8) : qMax(48, o.fontMetrics.height() + qMax(26, line + 9)) + (i.data(Last).toBool() ? 10 : 0)};
     }
+    if (fs::ThemeManager::instance().colors().isPaperFluent()) {
+        // Carbon 시안 설정 탐색(.nh · .ni): 묶음 제목 12/16 보통 굵기 · 위 16 · 아래 4, 항목 32 · 글자 들임 32
+        const QFontMetrics small(fs::pixelFont(o.font, 12));
+        return {o.fontMetrics.horizontalAdvance(i.data().toString()) + 78,
+                heading ? 16 + qMax(16, small.height()) + 4 : qMax(32, o.fontMetrics.height() + 12)};
+    }
     const QFontMetrics small(fs::pixelFont(o.font, 12, QFont::DemiBold));
     return {o.fontMetrics.horizontalAdvance(i.data().toString()) + 66,
             heading ? small.height() + (i.row() ? 13 : 7) : qMax(32, o.fontMetrics.height() + 12)};
@@ -58,17 +64,20 @@ void SettingsDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const Q
     p->setClipRect(r, Qt::IntersectClip);
     p->setRenderHint(QPainter::Antialiasing);
     if (mode_ == Navigation) {
+        const bool paper = tc.isPaperFluent();
         if (!heading) {
             auto background = o;
             initStyleOption(&background, i);
             background.text.clear();
             o.widget->style()->drawControl(QStyle::CE_ItemViewItem, &background, p, o.widget);
+        } else if (paper) {
+            r.adjust(0, 16, 0, -4);
         } else {
             r.adjust(0, i.row() ? 10 : 4, 0, -3);
         }
-        p->setFont(heading ? fs::pixelFont(o.font, 12, QFont::DemiBold) : o.font);
+        p->setFont(heading ? fs::pixelFont(o.font, 12, paper ? QFont::Normal : QFont::DemiBold) : o.font);
         p->setPen(tc[heading ? T::Fg3 : selected ? T::AccentFg : T::Fg]);
-        p->drawText(r.adjusted(heading ? 8 : 20, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
+        p->drawText(r.adjusted(heading ? (paper ? 16 : 8) : (paper ? 32 : 20), 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft, text);
         const auto count = i.data(Count).toString();
         if (!count.isEmpty()) {
             p->setFont(fs::pixelFont(o.font, heading ? 12 : 11.5));

@@ -221,19 +221,28 @@ void Card::setCompact(bool compact)
     update();
 }
 
+namespace {
+// 종이색 보통 카드 머리는 Carbon 시안 .card > .ch — 40 · 제목 본문 글자(15 px) 600 · 좌우 16 · 아래 선 --bs1(Line).
+// 촘촘한 카드와 다른 디자인은 예전 값(36 · 13 px · 14).
+constexpr int kPaperCardHeader = 40;
+constexpr int kPaperCardPad = 16;
+bool paperCard(const QWidget *w, bool compact) { return !compact && fs::themeColorsFor(w).isPaperFluent(); }
+}
+
 int Card::headerHeight() const
 {
-    return std::max(m_compact ? kCompactHeaderHeight : kHeaderHeight, QFontMetrics(titleFont()).height() + 6);
+    const int design = m_compact ? kCompactHeaderHeight : paperCard(this, m_compact) ? kPaperCardHeader : kHeaderHeight;
+    return std::max(design, QFontMetrics(titleFont()).height() + 6);
 }
 
 QFont Card::titleFont() const
 {
-    return fs::pixelFont(font(), m_compact ? 12.5 : 13, QFont::DemiBold);
+    return fs::pixelFont(font(), m_compact ? 12.5 : paperCard(this, m_compact) ? 15 : 13, QFont::DemiBold);
 }
 
 int Card::titleLeft() const
 {
-    const int pad = m_compact ? 10 : 14;
+    const int pad = m_compact ? 10 : paperCard(this, m_compact) ? kPaperCardPad : 14;
     return m_leadingWidget && !m_leadingWidget->isHidden() ? pad + m_leadingWidget->sizeHint().width() + 7 : pad;
 }
 
@@ -245,7 +254,7 @@ int Card::titleSuffixWidth() const
 // 제목 · 제목 뒤 위젯 · 보조 글자가 쓸 수 있는 오른쪽 끝.
 int Card::titleRight() const
 {
-    return m_headerWidget ? m_headerWidget->x() - 8 : width() - (m_compact ? 10 : 14);
+    return m_headerWidget ? m_headerWidget->x() - 8 : width() - (m_compact ? 10 : paperCard(this, m_compact) ? kPaperCardPad : 14);
 }
 
 bool Card::event(QEvent *event)
@@ -359,7 +368,7 @@ void Card::paintEvent(QPaintEvent *event)
         }
         p.restore();
     }
-    p.fillRect(QRectF(1, bandHeight - 1, width() - 2, 1), m_compact ? tc[T::Line] : tc[T::Grid]);
+    p.fillRect(QRectF(1, bandHeight - 1, width() - 2, 1), (m_compact || tc.isPaperFluent()) ? tc[T::Line] : tc[T::Grid]);
     const int right = titleRight();
     const int left = titleLeft();
     QFont f = titleFont();

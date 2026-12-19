@@ -112,7 +112,9 @@ void WindowChrome::refresh()
         // 시안3: 단추는 제목 줄 높이 전체 · 46 px, 바탕 없이 올림 · 누름만 밝은 겹침, 닫기는 위험색
         const auto Paper = fm::style::paperFluentChrome(Colors);
         Layout->setContentsMargins(0, 0, 0, 0); Layout->setSpacing(0);
-        const auto Fg = Paper.titleFg;
+        // 비활성 창은 중립 제목(paintEvent) — 캡션 기호도 보조 글자색. 활성이 바뀌면 eventFilter가 다시 부른다.
+        const bool Active = window_ && window_->isActiveWindow();
+        const auto Fg = Active ? Paper.titleFg : Colors[fm::style::Token::Fg2];
         const auto Css = QString("QToolButton {background:transparent;border:0;} QToolButton:hover {background:rgba(%1,%2,%3,36);} QToolButton:pressed {background:rgba(%1,%2,%3,60);}")
             .arg(Fg.red()).arg(Fg.green()).arg(Fg.blue());
         for (auto* Button : {minimize_, maximize_}) { Button->setStyleSheet(Css); Button->setFixedSize(46, height()); Button->setText({}); }
@@ -142,15 +144,23 @@ void WindowChrome::paintEvent(QPaintEvent*)
     const auto& Colors = fm::style::themeColorsFor(this);
     QPainter Painter(this);
     if (Colors.isPaperFluent()) {
-        // 시안3: 세로 파란 워시(--title-1 → --title-2), 비활성 창은 창 바탕 쪽으로 옅게
+        // 시안3: 활성 창은 세로 파란 워시(--title-1 → --title-2) + 밝은 글자.
+        // 비활성 창은 중립 — 종이(--surface) + 보조 글자(--fg2) + 아래 1 px 구분선(--line). 12-18 결정(Carbon 시안
+        // .hcx.inactive .tbar): 흐린 파랑은 활성 창과 구별이 약하고 대비도 낮았다.
         const auto Paper = fm::style::paperFluentChrome(Colors);
         const bool Active = window_ && window_->isActiveWindow();
-        const auto Win = Colors[fm::style::Token::Win];
-        QLinearGradient Wash(0, 0, 0, height());
-        Wash.setColorAt(0, Active ? Paper.titleTop : QColor::fromRgbF(Paper.titleTop.redF() * 0.45 + Win.redF() * 0.55, Paper.titleTop.greenF() * 0.45 + Win.greenF() * 0.55, Paper.titleTop.blueF() * 0.45 + Win.blueF() * 0.55));
-        Wash.setColorAt(1, Active ? Paper.titleBottom : QColor::fromRgbF(Paper.titleBottom.redF() * 0.45 + Win.redF() * 0.55, Paper.titleBottom.greenF() * 0.45 + Win.greenF() * 0.55, Paper.titleBottom.blueF() * 0.45 + Win.blueF() * 0.55));
-        Painter.fillRect(rect(), Wash);
-        auto Fg = Paper.titleFg; if (!Active) Fg.setAlphaF(0.85f);
+        QColor Fg;
+        if (Active) {
+            QLinearGradient Wash(0, 0, 0, height());
+            Wash.setColorAt(0, Paper.titleTop);
+            Wash.setColorAt(1, Paper.titleBottom);
+            Painter.fillRect(rect(), Wash);
+            Fg = Paper.titleFg;
+        } else {
+            Painter.fillRect(rect(), Colors[fm::style::Token::Surface]);
+            Painter.fillRect(QRect(0, height() - 1, width(), 1), Colors[fm::style::Token::Line]);
+            Fg = Colors[fm::style::Token::Fg2];
+        }
         fm::style::paintGlyph(&Painter, fm::style::Glyph::App, QRectF(12, (height() - 16) / 2.0, 16, 16), Fg);
         const auto TitleFont = fm::style::pixelFont(font(), 12, QFont::DemiBold); Painter.setFont(TitleFont); Painter.setPen(Fg);
         const QRect Text(38, 0, std::max(0, width() - (38 + layout()->minimumSize().width() + 8)), height());

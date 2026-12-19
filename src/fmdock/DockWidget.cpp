@@ -154,6 +154,18 @@ void DockWidget::setModified(bool on)
     Q_EMIT modifiedChanged(on);
 }
 
+void DockWidget::setErrorText(const QString &text)
+{
+    if (m_errorText == text)
+        return;
+    m_errorText = text;
+    if (m_area) {
+        if (detail::DockTab *tab = m_area->titleBar()->tabBar()->tabFor(this))
+            tab->updateState();
+        m_area->titleBar()->tabBar()->relayout();
+    }
+}
+
 void DockWidget::setMinimumSizeHintMode(MinimumSizeHintMode mode)
 {
     m_minimumSizeHintMode = mode;

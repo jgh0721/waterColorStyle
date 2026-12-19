@@ -28,12 +28,15 @@ qt_add_library(fmwidgets STATIC
     include/fmwidgets/OffsetSpinBox.h
     OffsetSpinBox.cpp
     include/fmwidgets/Banner.h
+    include/fmwidgets/ErrorPanel.h
+    ErrorPanel.cpp
     include/fmwidgets/BarListCard.h
     include/fmwidgets/ReorderList.h
     include/fmwidgets/WindowChrome.h
     include/fmwidgets/WindowFrame.h
     include/fmwidgets/BreadcrumbBar.h
     include/fmwidgets/WrapCheckBox.h
+    include/fmwidgets/CardForm.h
     include/fmwidgets/WrapLayout.h
     include/fmwidgets/Button.h
     include/fmwidgets/Card.h
@@ -110,6 +113,9 @@ target_link_libraries(fmwidgets
     PUBLIC
         Qt6::Widgets
         Fm::style
+    PRIVATE
+        # ErrorPanel 그림(시안 조각 SVG 본문)
+        Qt6::Svg
 )
 
 fm_set_compile_options(fmwidgets)

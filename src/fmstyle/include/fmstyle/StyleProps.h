@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // FmStyle이 읽는 동적 속성. 위젯 서브클래스를 만들지 않고 목업의 변형(기본 버튼, 스위치,
 // 세그먼트, 카드 등)을 표시하려고 쓴다. 이름을 직접 쓰기보다 아래 도우미 함수를 권장.
@@ -36,6 +36,8 @@ inline constexpr char kDockExtraButtons[] = "fmDockExtraButtons";  // int — �
 inline constexpr char kOwnPanel[] = "fmOwnPanel";          // bool — 위젯이 바탕 · 틀을 직접 그린다(그림자 있는 메뉴) — PE_PanelMenu · PE_FrameMenu를 건너뜀
 inline constexpr char kMenuItemHeight[] = "fmMenuItemHeight"; // int — 메뉴 항목 높이(0 = 디자인 값, fm::ui::Menu::setItemHeight)
 inline constexpr char kPanelTabs[] = "fmPanelTabs";        // bool — 파일 패널 탭 막대(시안3: 비활성 탭도 채운 탭 · 탭 사이 2 · 위치 종류 아이콘)
+inline constexpr char kDockTab[] = "fmDockTab";            // bool — fmdock 영역 탭(DockTab). 종이색 비활성 탭은 --tabq 채움(시안 9b · 9c .dtab)
+inline constexpr char kMenuBarItemSpacing[] = "fmMenuBarItemSpacing";  // int — 종이색 메뉴 막대 항목 사이(기본 0, HC 메뉴 · 도구 줄 .mrow 8)
 } // namespace props
 
 /// Link: 바탕 · 테두리 없는 글자 단추(강조 글자색) — 진행 창 '간단히 보기'.

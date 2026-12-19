@@ -15,6 +15,7 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QDockWidget>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -318,6 +319,40 @@ private Q_SLOTS:
         QVERIFY(start);
         QVERIFY(!start->parentWidget());
         delete start.data();
+    }
+
+    void tabErrorDot()
+    {
+        // 오류 점(Carbon 시안 er-10 .dtab): 제목 글자는 그대로, 점은 --danger, 도구 설명 · 접근성 이름에는 글로 남는다.
+        Fixture f;
+        dd::DockTab *tab = f.doc1->dockArea()->titleBar()->tabBar()->tabFor(f.doc1);
+        QVERIFY(tab);
+        const int plainWidth = tab->sizeHint().width();
+        const auto danger = fm::style::themeColorsFor(tab)[fm::style::Token::Danger];
+        const auto countDanger = [&] {
+            const QImage image = tab->grab().toImage();
+            int count = 0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x) {
+                    const QColor c = image.pixelColor(x, y);
+                    if (std::abs(c.red() - danger.red()) + std::abs(c.green() - danger.green()) + std::abs(c.blue() - danger.blue()) < 24)
+                        ++count;
+                }
+            return count;
+        };
+        QCOMPARE(countDanger(), 0);
+        f.doc1->setErrorText(u"오류"_s);
+        settle();
+        QCOMPARE(f.doc1->title(), u"index.rst"_s);
+        QCOMPARE(tab->accessibleName(), u"index.rst · 오류"_s);
+        QCOMPARE(tab->toolTip(), u"index.rst · 오류"_s);
+        QVERIFY(tab->sizeHint().width() > plainWidth);
+        QVERIFY(countDanger() > 10);
+        f.doc1->setErrorText({});
+        settle();
+        QCOMPARE(tab->accessibleName(), u"index.rst"_s);
+        QCOMPARE(countDanger(), 0);
+        QCOMPARE(tab->sizeHint().width(), plainWidth);
     }
 
     void closeAndReopen()

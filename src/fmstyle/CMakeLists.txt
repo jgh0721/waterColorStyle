@@ -2,6 +2,7 @@ qt_add_library(fmstyle STATIC
     include/fmstyle/ColorScheme.h
     include/fmstyle/FmStyle.h
     include/fmstyle/Glyphs.h
+    include/fmstyle/MenuIcons.h
     include/fmstyle/PaperFluentChrome.h
     include/fmstyle/PaperFluentStyle.h
     include/fmstyle/StylePaint.h
@@ -17,6 +18,7 @@ qt_add_library(fmstyle STATIC
     ColorScheme.cpp
     FmStyle.cpp
     Glyphs.cpp
+    MenuIcons.cpp
     PaperFluentChrome.cpp
     PaperFluentStyle.cpp
     StylePaint.cpp

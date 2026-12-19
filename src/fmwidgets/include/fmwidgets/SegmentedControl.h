@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "fmwidgets/Glyph.h"
 
@@ -7,10 +7,12 @@
 #include <QWidget>
 
 class QAbstractButton;
+class QAction;
 class QButtonGroup;
 class QHBoxLayout;
 class QMenu;
 class QPushButton;
+class QToolBar;
 
 namespace fm::ui {
 
@@ -110,5 +112,11 @@ private:
     QPointer<QMenu> m_toggleMenu;
     QString m_toggleToolTip;
 };
+
+/// 도구 막대에 붙은 세그먼트 묶음(시안 .seg) — 동작마다 단추 하나. 칸 사이 간격 없이 붙고 테두리를 늘 그린다
+/// (도구 막대의 자동 올림 단추는 마우스를 올리기 전에는 틀이 없고, 막대가 칸마다 2 px 를 띄운다).
+/// 동작에 그림이 있으면 그림 + 글자, 없으면 글자만 — 그림을 나중에 달거나 지워도 따라간다.
+/// 동작은 도구 막대에서 빼고 단추가 setDefaultAction 으로 켬 · 사용 · 글자 · 도구 설명을 따른다. 묶음 위젯을 막대 끝에 넣어 돌려준다.
+QWidget *addToolBarSegments(QToolBar *bar, const QList<QAction *> &actions);
 
 } // namespace fm::ui

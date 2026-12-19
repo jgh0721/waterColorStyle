@@ -1,4 +1,4 @@
-// 설정 모델(P7) 테스트 — 테마 파생 규칙(기준 색 11역할 · 내장 값 보존), 색 구성표 JSON, AppSettings JSON 왕복,
+﻿// 설정 모델(P7) 테스트 — 테마 파생 규칙(기준 색 11역할 · 내장 값 보존), 색 구성표 JSON, AppSettings JSON 왕복,
 // 파일 그룹 매처(05 §2.1.4 샘플 · 합치기 규칙), 크기 · 기간 해석, 명령 키 충돌(범위).
 
 #include <fmfilelist/ColumnSets.h>
@@ -29,6 +29,7 @@ private Q_SLOTS:
     void deriveKeepsBuiltin();
     void deriveAccent();
     void deriveRoles();
+    void derivePaperInputLine();
     void colorSchemeJson();
     void appSettingsJson();
     void storeFile();
@@ -83,6 +84,28 @@ void TestSettings::deriveAccent()
     const fs::DerivedTheme t = fs::deriveTheme(fs::Variant::Light, pale);
     QVERIFY(t.adjusted.test(fs::indexOf(Token::Accent)));
     QVERIFY(fs::contrastRatio(Qt::white, t.colors[Token::Accent]) >= 4.5);
+}
+
+void TestSettings::derivePaperInputLine()
+{
+    // 시안3: 사용자 색 구성에서도 입력 · 단추 테두리는 창 바탕 대비 3:1 이상(12-18 결정과 같은 기준)
+    for (const fs::Variant v : {fs::Variant::Light, fs::Variant::Dark}) {
+        const bool light = v == fs::Variant::Light;
+        fs::ThemeSeeds seeds;
+        auto &paper = seeds.variantSeeds(fs::Design::PaperFluent, v);
+        paper.seed[size_t(fs::SeedRole::Line)] = QColor(light ? u"#DDDCD0"_s : u"#3A3A35"_s);
+        fs::ThemeColors c = fs::deriveColors(v, seeds, {}, fs::Design::PaperFluent);
+        QVERIFY2(fs::contrastRatio(c[Token::BtnLine], c[Token::Win]) >= 3.0,
+                 qPrintable(u"%1 %2"_s.arg(light ? u"light"_s : u"dark"_s, c[Token::BtnLine].name())));
+        // 창 바탕만 바꿔도 다시 계산한다
+        fs::ThemeSeeds win;
+        win.variantSeeds(fs::Design::PaperFluent, v).seed[size_t(fs::SeedRole::Win)] = QColor(light ? u"#F7F6EF"_s : u"#33332E"_s);
+        c = fs::deriveColors(v, win, {}, fs::Design::PaperFluent);
+        QVERIFY(fs::contrastRatio(c[Token::BtnLine], c[Token::Win]) >= 3.0);
+    }
+    QCOMPARE(fs::tokenSource(Token::BtnLine, fs::Design::PaperFluent).rule(fs::Variant::Light),
+             u"구분선보다 한 단계 진하게 · 창 바탕 대비 3 이상"_s);
+    QCOMPARE(fs::tokenSource(Token::BtnLine, fs::Design::Standard).rule(fs::Variant::Light), u"구분선보다 한 단계 진하게"_s);
 }
 
 void TestSettings::deriveRoles()

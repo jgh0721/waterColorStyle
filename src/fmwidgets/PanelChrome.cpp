@@ -291,6 +291,9 @@ fm::style::Glyph PanelTabStrip::tabGlyph(int index) const
 
 QSize PanelTabStrip::sizeHint() const
 {
+    // 종이색 탭 글자는 본문 15 px(시안 main .tab) — 탭 높이(CT_TabBarTab: 32 또는 글자 + 8)와 같은 식으로 줄 높이를 잰다
+    if (fm::style::themeColorsFor(this).isPaperFluent())
+        return QSize(320, std::max(32, QFontMetrics(fm::style::pixelFont(font(), 15)).height() + 8));
     return QSize(320, std::max(isWatercolor(this) ? 28 : 32, QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 10));
 }
 
@@ -356,9 +359,10 @@ QFont DriveButton::labelFont() const
 
 QSize DriveButton::sizeHint() const
 {
-    // 좌우 8 · 아이콘 16 · 간격 6 · 글자 · 간격 6 · 꺾쇠 10
+    // 좌우 8 · 아이콘 16 · 간격 6 · 글자 · 간격 6 · 꺾쇠 10. 종이색은 패널 도구 줄의 xs 단추 24(시안 .ptool .btn.xs)
     const int textWidth = QFontMetrics(labelFont()).horizontalAdvance(text());
-    return QSize(8 + 16 + 6 + textWidth + 6 + 10 + 8, std::max(isWatercolor(this) ? 24 : 26, QFontMetrics(labelFont()).height() + 6));
+    const int least = isWatercolor(this) || fm::style::themeColorsFor(this).isPaperFluent() ? 24 : 26;
+    return QSize(8 + 16 + 6 + textWidth + 6 + 10 + 8, std::max(least, QFontMetrics(labelFont()).height() + 6));
 }
 
 QSize DriveButton::minimumSizeHint() const
@@ -424,8 +428,16 @@ void BreadcrumbBar::setSegments(const QStringList &segments)
     update();
 }
 
+int BreadcrumbBar::PathPx() const
+{
+    // 종이색 전체 경로 칸은 시안 .ppath .crumb 12 px(xs 칸 24 안), 조각 모드 · 다른 디자인은 13 px
+    return fullPathMode_ && fm::style::themeColorsFor(this).isPaperFluent() ? 12 : 13;
+}
+
 QSize BreadcrumbBar::sizeHint() const
 {
+    if (fullPathMode_ && fm::style::themeColorsFor(this).isPaperFluent())
+        return QSize(240, std::max(24, QFontMetrics(fm::style::pixelFont(font(), PathPx())).height() + 8));
     return QSize(240, std::max(watercolor() ? 24 : fm::style::themeColorsFor(this).isPaperFluent() ? 28 : 26,
                                QFontMetrics(fm::style::pixelFont(font(), 13)).height() + 8));
 }
@@ -500,6 +512,15 @@ int BreadcrumbBar::crumbAt(const QPoint &pos) const
     return -2;
 }
 
+void BreadcrumbBar::setTailError(bool on, const QString &description)
+{
+    setAccessibleDescription(on ? description : QString());
+    if (m_tailError == on)
+        return;
+    m_tailError = on;
+    update();
+}
+
 void BreadcrumbBar::paintEvent(QPaintEvent *)
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
@@ -525,7 +546,7 @@ void BreadcrumbBar::paintEvent(QPaintEvent *)
         const QStringList pieces = pathPieces(m_fullPath);
         if (pieces.isEmpty())
             return;
-        const QFont regular = fm::style::pixelFont(font(), 13);
+        const QFont regular = fm::style::pixelFont(font(), PathPx());
         QFont bold = regular;
         bold.setWeight(QFont::DemiBold);
         const QFontMetrics rm(regular), bm(bold);
@@ -542,7 +563,7 @@ void BreadcrumbBar::paintEvent(QPaintEvent *)
             x += rm.horizontalAdvance(shown);
         }
         p.setFont(bold);
-        p.setPen(tc[Token::Fg]);
+        p.setPen(m_tailError ? tc[Token::Danger] : tc[Token::Fg]);
         p.drawText(QRect(x, area.top(), std::max(0, area.right() - x), area.height()), Qt::AlignVCenter,
                    bm.elidedText(last, Qt::ElideMiddle, std::max(0, area.right() - x)));
         return;
@@ -550,7 +571,7 @@ void BreadcrumbBar::paintEvent(QPaintEvent *)
     if (fullPathMode_) {
         const auto TextRect = rect().adjusted(4, 2, -4, -2);
         if (paneActive_) p.fillRect(TextRect, tc[Token::Accent]);
-        p.setPen(paneActive_ ? tc[Token::OnAccent] : tc[Token::Fg]);
+        p.setPen(paneActive_ ? tc[Token::OnAccent] : m_tailError ? tc[Token::Danger] : tc[Token::Fg]);
         p.setFont(fm::style::pixelFont(font(), 13));
         p.drawText(TextRect, Qt::AlignVCenter, p.fontMetrics().elidedText(m_fullPath, Qt::ElideMiddle, TextRect.width()));
         return;
@@ -563,9 +584,9 @@ void BreadcrumbBar::paintEvent(QPaintEvent *)
         const bool last = c.index == m_segments.size() - 1;
         const bool hover = c.index == m_hover;
         fm::style::paintGlyph(&p, fm::style::Glyph::ChevronRight, QRectF(c.chevron), tc[Token::Fg3]);
-        QColor text = last ? tc[Token::Fg] : tc[Token::Fg2];
+        QColor text = last ? (m_tailError ? tc[Token::Danger] : tc[Token::Fg]) : tc[Token::Fg2];
         if (wc)
-            text = tc[Token::Fg];
+            text = last && m_tailError ? tc[Token::Danger] : tc[Token::Fg];
         if (hover) {
             p.setRenderHint(QPainter::Antialiasing, !wc);
             p.setPen(Qt::NoPen);
@@ -688,7 +709,9 @@ void PanelStatusBar::setRightText(const QString &text)
 
 QSize PanelStatusBar::sizeHint() const
 {
-    return QSize(320, std::max(26, QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 6));  // 시안1 26, 시안2 23 + 위 여백 3
+    // 시안1 26, 시안2 23 + 위 여백 3, 종이색 24(Carbon 시안 .pstat xs)
+    const int least = fm::style::themeColorsFor(this).isPaperFluent() ? 24 : 26;
+    return QSize(320, std::max(least, QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 6));
 }
 
 QSize PanelStatusBar::minimumSizeHint() const
@@ -701,7 +724,8 @@ void PanelStatusBar::paintEvent(QPaintEvent *)
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
     QPainter p(this);
     p.fillRect(rect(), tc[Token::Win]);
-    QRect text = rect().adjusted(12, 0, -12, 0);
+    const int padX = tc.isPaperFluent() ? 16 : 12;  // 종이색 좌우 16(시안 .pstat)
+    QRect text = rect().adjusted(padX, 0, -padX, 0);
     if (tc.isWatercolor()) {
         // 얕게 들어간 칸(위 · 왼 --x-lo, 아래 · 오른 --x-hi), 바깥 여백 위 3 · 좌우 3
         const fm::style::WatercolorChrome &x = fm::style::watercolorChrome(tc.variant());

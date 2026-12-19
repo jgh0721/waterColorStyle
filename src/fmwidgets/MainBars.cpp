@@ -90,13 +90,13 @@ void CommandLine::applyMetrics()
     const bool wc = tc.isWatercolor();
     const bool paper = tc.isPaperFluent();
     // 시안1: 34 · 좌우 12 · 틀 없는 입력(바탕 = 줄 바탕) / 시안2: 33 · 좌우 8 · 들어간 입력 25
-    // 시안3: 36 · 좌우 8 · 둥근 입력 칸 28(창 바탕 위)
+    // 시안3: 40 · 좌우 8 · 둥근 입력 칸 32(창 바탕 위) — Carbon 시안 .cmd(md 40) 안 입력 .fld(sm 32)
     layout()->setContentsMargins(wc || paper ? 8 : 12, wc ? 0 : paper ? 4 : 1, wc || paper ? 8 : 12, paper ? 4 : 0);
     m_edit->setFrame(wc || paper);
     QPalette palette = m_edit->palette();
     palette.setColor(QPalette::Base, wc || paper ? tc[Token::Field] : tc[Token::Surface]);
     m_edit->setPalette(palette);
-    m_edit->setFixedHeight(std::max(wc ? 25 : 28, m_edit->fontMetrics().height() + 8));
+    m_edit->setFixedHeight(std::max(wc ? 25 : paper ? 32 : 28, m_edit->fontMetrics().height() + 8));
     QPalette labelPalette = m_prompt->palette();
     labelPalette.setColor(QPalette::WindowText, tc[Token::Fg2]);
     m_prompt->setPalette(labelPalette);
@@ -110,7 +110,7 @@ void CommandLine::applyMetrics()
 QSize CommandLine::sizeHint() const
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
-    return QSize(480, std::max(tc.isWatercolor() ? 33 : tc.isPaperFluent() ? 36 : 34, m_edit->minimumHeight() + (tc.isPaperFluent() ? 8 : 2)));
+    return QSize(480, std::max(tc.isWatercolor() ? 33 : tc.isPaperFluent() ? 40 : 34, m_edit->minimumHeight() + (tc.isPaperFluent() ? 8 : 2)));
 }
 
 void CommandLine::paintEvent(QPaintEvent *)
@@ -189,12 +189,26 @@ void FunctionKeyButton::setKeys(const QString &keys)
     update();
 }
 
+namespace {
+// Carbon 시안 .fkey(종이색): 단추 sm 32, 키 12 px 보조 글자색(.lbl.hlp) · 간격 8 · 이름 본문 15 px, 가운데.
+constexpr int kPaperKeyHeight = 32;
+constexpr int kPaperKeyGap = 8;
+constexpr int kPaperKeyPadX = 8;
+QFont paperKeyFont(const QFont &base) { return fm::style::pixelFont(base, 12); }
+QFont paperLabelFont(const QFont &base) { return fm::style::pixelFont(base, 15); }
+} // namespace
+
 QSize FunctionKeyButton::sizeHint() const
 {
     const bool wc = fm::style::themeColorsFor(this).isWatercolor();
     const QFont font = fm::style::pixelFont(this->font(), 12);
     const int textWidth = QFontMetrics(font).horizontalAdvance(text());
     const bool paper = fm::style::themeColorsFor(this).isPaperFluent();
+    if (paper) {
+        const QFontMetrics label(paperLabelFont(this->font()));
+        const int keyWidth = m_keys.isEmpty() ? 0 : QFontMetrics(paperKeyFont(this->font())).horizontalAdvance(m_keys) + kPaperKeyGap;
+        return QSize(2 * kPaperKeyPadX + keyWidth + label.horizontalAdvance(text()), std::max(kPaperKeyHeight, label.height() + 8));
+    }
     const int keyWidth = wc || paper ? QFontMetrics(fm::style::pixelFont(this->font(), 12, QFont::Bold)).horizontalAdvance(m_keys + u' ')
                                      : fm::style::keyChipSize(m_keys).width() + 8;
     return QSize(12 + keyWidth + textWidth, std::max(wc ? 28 : paper ? 26 : 31, QFontMetrics(font).height() + 6));
@@ -211,26 +225,29 @@ void FunctionKeyButton::paintEvent(QPaintEvent *)
     const bool wc = tc.isWatercolor();
     const QFont font = fm::style::pixelFont(this->font(), 12);
     if (tc.isPaperFluent()) {
-        // 시안3: 워시 단추(스타일) + 메타 색 굵은 키 + 글자, 가운데
+        // 시안3 워시 단추(스타일) + Carbon 시안 .fkey 글자: 키 12 px 보조 글자색 · 간격 8 · 이름 본문 15 px, 묶음을 가운데에
         QStylePainter sp(this);
         QStyleOptionButton option;
         initStyleOption(&option);
         option.text.clear();
         sp.drawControl(QStyle::CE_PushButtonBevel, option);
-        const QFont boldFont = fm::style::pixelFont(this->font(), 11, QFont::DemiBold);
-        const QString keyText = m_keys + u' ';
-        const int keyWidth = QFontMetrics(boldFont).horizontalAdvance(keyText);
-        const int textWidth = QFontMetrics(font).horizontalAdvance(text());
+        const QFont keyFont = paperKeyFont(this->font());
+        const QFont labelFont = paperLabelFont(this->font());
+        const int keyWidth = m_keys.isEmpty() ? 0 : QFontMetrics(keyFont).horizontalAdvance(m_keys);
+        const int keySpace = m_keys.isEmpty() ? 0 : keyWidth + kPaperKeyGap;
+        const int textWidth = QFontMetrics(labelFont).horizontalAdvance(text());
         const QRect r = rect().adjusted(0, 0, 0, -1);  // 아래 1 px은 그림자
-        const int left = r.left() + std::max(6, (r.width() - keyWidth - textWidth) / 2);
-        sp.setPen(isEnabled() ? tc[Token::Fg3] : tc[Token::BtnLine]);
-        sp.setFont(boldFont);
-        sp.drawText(QRect(left, r.top(), keyWidth, r.height()), Qt::AlignLeft | Qt::AlignVCenter, keyText);
-        sp.setFont(font);
+        const int left = r.left() + std::max(kPaperKeyPadX, (r.width() - keySpace - textWidth) / 2);
+        if (keyWidth > 0) {
+            sp.setPen(isEnabled() ? tc[Token::Fg3] : tc[Token::BtnLine]);
+            sp.setFont(keyFont);
+            sp.drawText(QRect(left, r.top(), keyWidth, r.height()), Qt::AlignLeft | Qt::AlignVCenter, m_keys);
+        }
+        const int labelRoom = std::max(0, r.right() - kPaperKeyPadX + 1 - (left + keySpace));
+        sp.setFont(labelFont);
         sp.setPen(isEnabled() ? tc[Token::Fg] : tc[Token::Fg3]);
-        sp.drawText(QRect(left + keyWidth, r.top(), r.right() - left - keyWidth - 5, r.height()),
-                    Qt::AlignLeft | Qt::AlignVCenter,
-                    QFontMetrics(font).elidedText(text(), Qt::ElideRight, r.right() - left - keyWidth - 5));
+        sp.drawText(QRect(left + keySpace, r.top(), labelRoom, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                    QFontMetrics(labelFont).elidedText(text(), Qt::ElideRight, labelRoom));
         return;
     }
     if (wc) {
@@ -303,9 +320,10 @@ void FunctionKeyBar::applyMetrics()
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
     const bool wc = tc.isWatercolor();
     const bool paper = tc.isPaperFluent();
-    // 시안1: 32 · 위 1 px 선 · 칸 사이 1 px 선 / 시안2: 36 · 간격 4 · 안쪽 2 4 6 / 시안3: 38 · 간격 4 · 안쪽 6 8, 단추 26
-    m_layout->setContentsMargins(wc ? 4 : paper ? 8 : 0, wc ? 2 : paper ? 6 : 1, wc ? 4 : paper ? 8 : 0, wc ? 6 : paper ? 6 : 0);
-    m_layout->setSpacing(wc || paper ? 4 : 1);
+    // 시안1: 32 · 위 1 px 선 · 칸 사이 1 px 선 / 시안2: 36 · 간격 4 · 안쪽 2 4 6
+    // 시안3: 48 · 간격 8 · 안쪽 8, 단추 32 — Carbon 시안 .fbar(md 48 = 8 + 단추 sm 32 + 8) · .fkey
+    m_layout->setContentsMargins(wc ? 4 : paper ? 8 : 0, wc ? 2 : paper ? 8 : 1, wc ? 4 : paper ? 8 : 0, wc ? 6 : paper ? 8 : 0);
+    m_layout->setSpacing(wc ? 4 : paper ? 8 : 1);
     setFixedHeight(sizeHint().height());
     for (FunctionKeyButton *b : std::as_const(m_buttons)) {
         b->setFixedHeight(b->sizeHint().height());
@@ -317,8 +335,13 @@ void FunctionKeyBar::applyMetrics()
 QSize FunctionKeyBar::sizeHint() const
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
-    const int padding = tc.isWatercolor() ? 8 : tc.isPaperFluent() ? 12 : 1;
-    return QSize(720, std::max(tc.isWatercolor() ? 36 : tc.isPaperFluent() ? 38 : 32,
+    if (tc.isPaperFluent()) {
+        // 안쪽 위아래 8 + 단추 높이(32 또는 이름 글자 + 8)
+        const int key = std::max(kPaperKeyHeight, QFontMetrics(paperLabelFont(font())).height() + 8);
+        return QSize(720, key + 16);
+    }
+    const int padding = tc.isWatercolor() ? 8 : 1;
+    return QSize(720, std::max(tc.isWatercolor() ? 36 : 32,
                                QFontMetrics(fm::style::pixelFont(font(), 12)).height() + 6 + padding));
 }
 

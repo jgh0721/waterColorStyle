@@ -25,7 +25,9 @@ public:
     /// 직접 입력할 때 처음 보일 전체 경로.
     void setFullPath(const QString &path) { m_fullPath = path; setToolTip(path); setAccessibleName(path); update(); }
 
-    void SetFullPathMode(bool Enabled) { fullPathMode_ = Enabled; update(); }
+    void SetFullPathMode(bool Enabled) { fullPathMode_ = Enabled; updateGeometry(); update(); }
+    /// 경로 글자 크기(px, 화면 배율 전) — 종이색 전체 경로 칸 12(시안 .crumb), 그 밖 13.
+    int PathPx() const;
     bool IsPaneActive() const { return paneActive_; }
     void SetPaneActive(bool Active) { paneActive_ = Active; update(); }
     void EditPath() { startEditing(); }
@@ -34,6 +36,10 @@ public:
     bool singleClickEdit() const { return m_singleClickEdit; }
     void setMiddleClickPaste(bool enabled) { m_middleClickPaste = enabled; }
     bool middleClickPaste() const { return m_middleClickPaste; }
+    /// 실패한 꼬리 — 마지막 조각(열지 못한 위치)을 오류색(--danger)으로 그린다(Carbon 시안 er-01 .crumb b). 앞 조각은 그대로.
+    /// 접근성 설명에 description 을 둔다(비면 지운다).
+    bool tailError() const noexcept { return m_tailError; }
+    void setTailError(bool on, const QString &description = QString());
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 
@@ -66,6 +72,7 @@ private:
     bool m_singleClickEdit = false;
     bool m_middleClickPaste = false;
     bool fullPathMode_ = false;
+    bool m_tailError = false;
     bool paneActive_ = false;
     QStringList m_segments;
     QString m_fullPath;

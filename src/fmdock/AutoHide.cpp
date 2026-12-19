@@ -122,7 +122,16 @@ QSize SideTab::sizeHint() const
                        + (opt.icon.isNull() ? 0 : opt.iconSize.width() + (opt.text.isEmpty() ? 0 : 6));
     const int cross = std::max(fm.height(), opt.iconSize.height()) + vspace;
     const QSize contents = m_bar->isVertical() ? QSize(cross, length) : QSize(length, cross);
-    return contents.expandedTo(style()->sizeFromContents(QStyle::CT_TabBarTab, &opt, contents, this));
+    QSize size = contents.expandedTo(style()->sizeFromContents(QStyle::CT_TabBarTab, &opt, contents, this));
+    // 종이색 일반 탭은 sm 32 가 되었지만 도크 탭(영역 머리 · 숨김 사이드바)은 이전 높이 30 을 지킨다(tabHeightOf 와 같은 규칙)
+    if (colorsOf(this).isPaperFluent()) {
+        const int capped = std::max(cross, 30);
+        if (m_bar->isVertical())
+            size.setWidth(std::min(size.width(), capped));
+        else
+            size.setHeight(std::min(size.height(), capped));
+    }
+    return size;
 }
 
 bool SideTab::event(QEvent *event)

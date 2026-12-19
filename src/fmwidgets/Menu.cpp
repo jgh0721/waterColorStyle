@@ -3,11 +3,13 @@
 #include "fmwidgets/Menu.h"
 
 #include <fmstyle/Glyphs.h>
+#include <fmstyle/MenuIcons.h>
 #include <fmstyle/StyleProps.h>
 #include <fmstyle/ThemeColors.h>
 #include <fmstyle/ThemeManager.h>
 #include <fmstyle/WatercolorChrome.h>
 
+#include <QActionEvent>
 #include <QApplication>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -15,6 +17,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPainterPathStroker>
+#include <QStyleOptionMenuItem>
 #include <QVariantAnimation>
 
 namespace fm::ui {
@@ -50,6 +53,8 @@ Menu::Menu(QWidget *parent)
     setWindowFlags(windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
     setProperty(fs::props::kOwnPanel, true);  // 스타일은 PE_PanelMenu · PE_FrameMenu를 건너뛴다
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::changed, this, &Menu::applyChrome);
+    // 여는 쪽이 aboutToShow에서 항목 · fm.menuIcon을 바꿀 수 있으므로 아이콘 칸은 열 때마다 다시 센다
+    connect(this, &QMenu::aboutToShow, this, [this] { m_hasIcons = -1; });
     applyChrome();
 }
 
@@ -222,6 +227,48 @@ void Menu::paintEvent(QPaintEvent *event)
     }
     // 항목 · 구분선 · 하위 메뉴 꺾쇠는 스타일이 그린다(바탕 · 틀은 fmOwnPanel로 건너뜀)
     QMenu::paintEvent(event);
+}
+
+void Menu::actionEvent(QActionEvent *event)
+{
+    m_hasIcons = -1;
+    QMenu::actionEvent(event);
+}
+
+bool Menu::hasMenuIcons() const
+{
+    if (m_hasIcons >= 0)
+        return m_hasIcons > 0;
+    bool any = false;
+    for (const QAction *action : actions()) {
+        if (!action->isVisible() || action->isSeparator())
+            continue;
+        const QVariant key = action->property(fs::kMenuIconProperty);
+        any = key.isValid() ? fs::hasMenuIcon(key.toString())
+                            : !action->icon().isNull() && action->isIconVisibleInMenu();
+        if (any)
+            break;
+    }
+    m_hasIcons = any ? 1 : 0;
+    return any;
+}
+
+void Menu::initStyleOption(QStyleOptionMenuItem *option, const QAction *action) const
+{
+    QMenu::initStyleOption(option, action);
+    if (!option || !action)
+        return;
+    // 메뉴 전용 아이콘(fm.menuIcon) — 액션 아이콘은 건드리지 않으므로 도구 막대 등 다른 표시는 그대로다
+    const QVariant key = action->property(fs::kMenuIconProperty);
+    if (key.isValid() && !action->isSeparator()) {
+        const QString name = key.toString();
+        auto found = m_keyedIcons.constFind(name);
+        if (found == m_keyedIcons.cend())
+            found = m_keyedIcons.insert(name, name.isEmpty() ? QIcon() : fs::menuIcon(name, this));
+        option->icon = found.value();
+    }
+    // 아이콘 칸: QMenu는 액션 아이콘만 세므로(maxIconWidth) fm.menuIcon까지 넣어 메뉴 전체가 같은 칸을 쓰게 한다
+    option->maxIconWidth = hasMenuIcons() ? style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, this) + 4 : 0;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-#include "fmstyle/ThemeTokens.h"
+﻿#include "fmstyle/ThemeTokens.h"
 
 namespace fm::style {
 
@@ -148,7 +148,7 @@ constexpr std::array<Triple, kTokenCount> kPaperFluent{{
     {0xFFE9E8DF, 0xFF33332E, 0xFF1D2946},  // --head         머리글 워시 위쪽 (아래쪽은 --alt)
     {0xFFFFFFFF, 0xFF1B1B18, 0xFF0F172C},  // --field
     {0xFFF6F5EF, 0xFF3A3A35, 0xFF22325A},  // --btn          단추 워시 가운데
-    {0xFFB9B8A6, 0xFF5F5F57, 0xFF4A5F8E},  // --btn-line
+    {0xFF898876, 0xFF74746C, 0xFF4A5F8E},  // --btn-line     입력 · 단추 테두리. 창 바탕 대비 3:1(12-18 결정, 이전 #B9B8A6 · #5F5F57)
     {0xFFCFCEC0, 0xFF45453F, 0xFF2C3C62},  // --line
     {0xFFE3E2D8, 0xFF33332E, 0xFF1A2540},  // --grid
     {0xFF17170F, 0xFFECECE6, 0xFFE4EAF6},  // --fg

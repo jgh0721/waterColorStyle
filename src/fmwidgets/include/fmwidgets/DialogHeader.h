@@ -7,6 +7,7 @@
 namespace fm::ui {
 
 /// 대화상자 머리 블록(목업 .head) — 배지 40 × 40 + 제목(15 px 600) + 부제(12 px, 한 줄 말줄임).
+/// 종이색은 Carbon 시안 골격(.dh) — 배지 32 × 32 + 간격 16 + 제목 20/28 + 부제 12/16.
 /// titleTo가 있으면 "제목 → 대상"으로 그린다(진행 창). 시안2는 배지 바탕이 투명하고 모서리가 없다.
 class DialogHeader : public QWidget
 {
@@ -56,7 +57,7 @@ private:
     void refreshAccessibility();
     QFont titleFont() const;
     QFont subtitleFont() const;
-    int textLeft() const { return m_glyph == glyph::None ? 0 : 40 + 14; }
+    int textLeft() const;
 
     QString m_title;
     QString m_titleTo;

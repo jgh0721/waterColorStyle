@@ -38,6 +38,7 @@ constexpr qreal kCardRadius = 8.0;
 constexpr int kMinCard = 320;      // WinUI ContentDialog 최소 · 최대 폭
 constexpr int kMaxCard = 548;
 constexpr int kPad = 24;           // 시안1 안쪽 여백
+constexpr int kPaperPad = 16;      // 종이색 — Carbon 시안 대화상자 골격(본문 · 바닥 여백 16, 바닥 줄 64)
 constexpr int kCaption = 27;       // 시안2 제목 표시줄(목업식 틀과 같다)
 constexpr int kFrame = 3;          // 시안2 창 틀
 constexpr int kOpenMs = 167;
@@ -314,8 +315,10 @@ void ContentDialog::applyDesign()
     const QMargins chrome = chromeMargins();
     layout()->setContentsMargins(chrome);
 
-    // 제목: 시안1 20 px 굵게(카드 안), 시안2는 제목 표시줄에
-    m_titleLabel->setFont(fs::pixelFont(font(), 20, QFont::DemiBold));
+    const bool paper = tc.isPaperFluent();
+    const int pad = paper ? kPaperPad : kPad;
+    // 제목: 시안1 20 px 굵게(카드 안), 종이색 20/28 보통 굵기(시안 .dh .ttl), 시안2는 제목 표시줄에
+    m_titleLabel->setFont(fs::pixelFont(font(), 20, paper ? QFont::Normal : QFont::DemiBold));
     m_titleLabel->setVisible(!watercolor && !m_title.isEmpty());
     m_textLabel->setFont(fs::pixelFont(font(), watercolor ? 12 : 13));
     for (QLabel *label : {m_titleLabel, m_textLabel}) {
@@ -323,15 +326,27 @@ void ContentDialog::applyDesign()
         pal.setColor(QPalette::WindowText, tc[T::Fg]);
         label->setPalette(pal);
     }
-    m_bodyLayout->setContentsMargins(watercolor ? QMargins(12, 12, 12, 8) : QMargins(kPad, kPad, kPad, kPad));
-    m_bodyLayout->setSpacing(watercolor ? 8 : 12);
-    const int inner = watercolor ? 24 : 2 * kPad;
+    m_bodyLayout->setContentsMargins(watercolor ? QMargins(12, 12, 12, 8) : QMargins(pad, pad, pad, pad));
+    m_bodyLayout->setSpacing(watercolor ? 8 : paper ? 16 : 12);
+    const int inner = watercolor ? 24 : 2 * pad;
     m_textLabel->setMinimumWidth(kMinCard - inner);
     m_textLabel->setMaximumWidth(kMaxCard - inner);
 
     // 단추 줄: 시안1 같은 폭으로 채움(간격 8, 여백 24), 시안2 오른쪽에 붙음(최소 폭 75)
     auto *row = static_cast<QHBoxLayout *>(m_footer->layout());
-    row->setContentsMargins(watercolor ? QMargins(12, 4, 12, 12) : QMargins(kPad, kPad, kPad, kPad));
+    // 단추 순서: 종이색은 Carbon 시안 바닥 줄(.df — 닫기 · 보조 · 주 단추가 오른쪽 끝), 다른 디자인은 주 · 보조 · 닫기.
+    // 기본 단추 · Esc · 단축키는 단추에 걸려 있어 순서와 상관없다. Tab 순서는 보이는 순서(왼쪽 → 오른쪽)를 따른다.
+    const QList<QPushButton *> order = paper ? QList<QPushButton *>{m_close, m_secondary, m_primary}
+                                             : QList<QPushButton *>{m_primary, m_secondary, m_close};
+    if (row->indexOf(order.at(0)) != 1 || row->indexOf(order.at(1)) != 2 || row->indexOf(order.at(2)) != 3) {
+        for (QPushButton *b : order)
+            row->removeWidget(b);
+        for (int i = 0; i < order.size(); ++i)
+            row->insertWidget(1 + i, order.at(i));
+    }
+    QWidget::setTabOrder(order.at(0), order.at(1));
+    QWidget::setTabOrder(order.at(1), order.at(2));
+    row->setContentsMargins(watercolor ? QMargins(12, 4, 12, 12) : QMargins(pad, pad, pad, pad));
     row->setSpacing(watercolor ? 6 : 8);
     row->setStretch(0, watercolor ? 1 : 0);
     for (int i = 1; i < row->count(); ++i)
@@ -401,7 +416,8 @@ void ContentDialog::paintEvent(QPaintEvent *)
         const qreal top = m_footer->geometry().top();
         p.save();
         p.setClipPath(shape);
-        p.fillRect(QRectF(card.left(), top, card.width(), card.bottom() - top + 1), tc[T::Win]);
+        // 단추 줄 바탕: 시안1 창 바탕, 종이색 바닥 띠(--foot, 시안 .df)
+        p.fillRect(QRectF(card.left(), top, card.width(), card.bottom() - top + 1), tc[tc.isPaperFluent() ? T::Foot : T::Win]);
         p.fillRect(QRectF(card.left(), top, card.width(), 1), tc[T::Line]);
         p.restore();
     }

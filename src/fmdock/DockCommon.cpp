@@ -72,7 +72,12 @@ int tabHeightOf(const QWidget *widget)
     const int vspace = style->pixelMetric(QStyle::PM_TabBarTabVSpace, &opt, widget);
     const QSize contents(fm.horizontalAdvance(opt.text) + style->pixelMetric(QStyle::PM_TabBarTabHSpace, &opt, widget),
                          fm.height() + vspace);
-    return std::max(18, style->sizeFromContents(QStyle::CT_TabBarTab, &opt, contents, widget).height());
+    const int height = std::max(18, style->sizeFromContents(QStyle::CT_TabBarTab, &opt, contents, widget).height());
+    // 종이색 일반 탭은 sm 32 가 되었지만, 도구 창 영역 머리(탭 줄)는 Carbon 시안 .dockh 32 = 탭 + 위 틈 그대로 둔다.
+    // 큰 글꼴에서는 글자 높이 + 8 까지 자란다.
+    if (colorsOf(widget).isPaperFluent())
+        return std::max(fm.height() + 8, std::min(height, 32 - metricsOf(widget).stripTopGap));
+    return height;
 }
 
 int stripHeightOf(const QWidget *widget)

@@ -13,6 +13,9 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStyleOptionButton>
+#include <QAction>
+#include <QToolBar>
+#include <QToolButton>
 
 #include <algorithm>
 
@@ -430,6 +433,36 @@ void SegmentedControl::changeEvent(QEvent *event)
     QWidget::changeEvent(event);
     if (event->type() == QEvent::FontChange && m_expanding)
         applyLook();  // Normal 크기는 위젯 글꼴을 따른다 — 균등 폭의 최소 폭을 다시 잰다
+}
+
+QWidget *addToolBarSegments(QToolBar *bar, const QList<QAction *> &actions)
+{
+    auto *box = new QWidget(bar);
+    box->setObjectName(QStringLiteral("fmToolBarSegments"));
+    auto *row = new QHBoxLayout(box);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    QList<QAbstractButton *> buttons;
+    for (QAction *action : actions) {
+        bar->removeAction(action);
+        auto *button = new QToolButton(box);
+        button->setDefaultAction(action);
+        button->setAutoRaise(false);
+        button->setIconSize(bar->iconSize());
+        if (!action->objectName().isEmpty())
+            button->setObjectName(action->objectName() + QStringLiteral(".segment"));
+        const auto follow = [button, action] {
+            button->setToolButtonStyle(action->icon().isNull() ? Qt::ToolButtonTextOnly : Qt::ToolButtonTextBesideIcon);
+        };
+        follow();
+        QObject::connect(action, &QAction::changed, button, follow);
+        QObject::connect(bar, &QToolBar::iconSizeChanged, button, &QToolButton::setIconSize);
+        row->addWidget(button);
+        buttons << button;
+    }
+    fm::style::setSegments(buttons);
+    bar->addWidget(box);
+    return box;
 }
 
 } // namespace fm::ui

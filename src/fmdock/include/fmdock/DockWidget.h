@@ -25,6 +25,7 @@ class DockWidget : public QFrame
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QIcon icon READ icon WRITE setIcon NOTIFY iconChanged)
     Q_PROPERTY(bool modified READ isModified WRITE setModified NOTIFY modifiedChanged)
+    Q_PROPERTY(QString errorText READ errorText WRITE setErrorText)
 
 public:
     enum Feature : std::uint32_t {
@@ -83,6 +84,10 @@ public:
     void setDocument(bool on);
     bool isModified() const { return m_modified; }
     void setModified(bool on);
+    /// 오류 표시(Carbon 시안 er-10 .dtab 빨간 점) — 비어 있지 않으면 탭 이름 뒤 점 자리(고친 문서 점과 같은 자리, 오류가 우선)를
+    /// --danger 로 칠하고, 탭 도구 설명 · 접근성 이름에 " · <글>"을 붙인다. 제목 글자는 바꾸지 않는다.
+    QString errorText() const { return m_errorText; }
+    void setErrorText(const QString &text);
 
     /// 다른 프로세스 창 · 웹 뷰처럼 grab()으로 그릴 수 없는 내용 — 끄는 동안 미리보기는 틀만(07 §7.1).
     bool hasNativeContent() const { return m_nativeContent; }
@@ -158,6 +163,7 @@ private:
     Features m_features = DefaultFeatures;
     bool m_document = false;
     bool m_modified = false;
+    QString m_errorText;
     bool m_nativeContent = false;
     bool m_closed = false;
     bool m_central = false;               // setCentralWidget로 넣은 고정 위젯

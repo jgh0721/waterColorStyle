@@ -1,12 +1,15 @@
 ﻿// 떠 있는 위젯 · 진행 고리 테스트(두 디자인) — ProgressRing(범위 · 글 · 바쁨), ToolTip(붙이기 · 숨기기 · 배치 · 꼬리 ·
-// 전역 설치 · 항목 보기 설명), Menu · MenuBar(그림자 판 · 자리 · 글리프 · 항목 높이 · 막대 아이콘 + 글),
+// 전역 설치 · 항목 보기 설명), Menu · MenuBar(그림자 판 · 자리 · 글리프 · 항목 높이 · 메뉴 전용 아이콘 · 막대 아이콘 + 글),
 // ContentDialog(단추 · 기본 단추 · 결과 · Esc · 덮는 층 · 시안2 제목 표시줄 닫기).
 
+#include <fmstyle/MenuIcons.h>
 #include <fmstyle/StyleProps.h>
+#include <fmstyle/ThemeColors.h>
 #include <fmstyle/ThemeManager.h>
 #include <fmwidgets/Banner.h>
 #include <fmwidgets/Button.h>
 #include <fmwidgets/CalloutFrame.h>
+#include <fmwidgets/ErrorPanel.h>
 #include <fmwidgets/StarRating.h>
 #include <QAccessible>
 #include <fmwidgets/ContentDialog.h>
@@ -16,13 +19,17 @@
 #include <fmwidgets/ToolTip.h>
 
 #include <QApplication>
+#include <QClipboard>
 #include <QHelpEvent>
+#include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStyleOptionMenuItem>
 #include <QStyleOptionTitleBar>
 #include <QTest>
+#include <QTextLayout>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -326,6 +333,67 @@ private Q_SLOTS:
         }
     }
 
+    // 메뉴 전용 아이콘(fm.menuIcon, 시안 12차): 메뉴에서만 그 그림을 쓰고 액션 아이콘은 그대로, 모르는 키는 빈 아이콘,
+    // 빈 키는 액션 아이콘을 메뉴에서 숨김, 키가 있는 항목이 있으면 아이콘 칸(maxIconWidth)이 생긴다.
+    void menuIconProperty_data() { addDesigns(); }
+    void menuIconProperty()
+    {
+        QFETCH(int, design);
+        fs::ThemeManager::instance().setDesign(fs::Design(design));
+        struct Probe : ui::Menu
+        {
+            using ui::Menu::initStyleOption;
+        };
+        const auto optionFor = [](const Probe &menu, QAction *action) {
+            QStyleOptionMenuItem option;
+            menu.initStyleOption(&option, action);
+            return option;
+        };
+        Probe menu;
+        QAction *keyed = menu.addAction(u"복사"_s);
+        keyed->setProperty(fs::kMenuIconProperty, u"copy"_s);
+        QAction *plain = menu.addAction(u"새로 고침"_s);
+        QAction *unknown = menu.addAction(u"모름"_s);
+        unknown->setProperty(fs::kMenuIconProperty, u"no-such-icon"_s);
+        QAction *hidden = menu.addAction(fs::menuIcon(u"save"), u"저장"_s);
+        hidden->setProperty(fs::kMenuIconProperty, QString());
+
+        const QStyleOptionMenuItem keyedOption = optionFor(menu, keyed);
+        QVERIFY(!keyedOption.icon.isNull());
+        QVERIFY(keyedOption.maxIconWidth > 0);
+        QVERIFY(keyed->icon().isNull());  // 액션 아이콘(도구 막대 등)은 그대로
+        QVERIFY(optionFor(menu, plain).icon.isNull());
+        QCOMPARE(optionFor(menu, plain).maxIconWidth, keyedOption.maxIconWidth);  // 메뉴 전체가 같은 칸
+        QVERIFY(optionFor(menu, unknown).icon.isNull());
+        QVERIFY(optionFor(menu, hidden).icon.isNull());
+        QVERIFY(!hidden->icon().isNull());
+
+        // 키가 있는 항목이 없으면 아이콘 칸도 없다. 나중에 붙인 키도 다음에 열 때 센다.
+        Probe bare;
+        QAction *only = bare.addAction(u"하나"_s);
+        QCOMPARE(optionFor(bare, only).maxIconWidth, 0);
+        only->setProperty(fs::kMenuIconProperty, u"gear"_s);
+        emit bare.aboutToShow();
+        QVERIFY(optionFor(bare, only).maxIconWidth > 0);
+        QVERIFY(!optionFor(bare, only).icon.isNull());
+
+        // 그린 메뉴에 그림이 보인다(액션 아이콘 없이)
+        menu.setAnimated(false);
+        menu.popup(QPoint(80, 80));
+        QTRY_VERIFY(menu.isVisible());
+        const QImage image = menu.grab().toImage();
+        const QRect row = menu.actionGeometry(keyed);
+        const QColor fg = fs::themeColorsFor(&menu)[fs::Token::Fg];
+        int ink = 0;
+        for (int y = row.top(); y <= row.bottom(); ++y)
+            for (int x = row.left(); x < row.left() + 40; ++x) {
+                const QColor c = image.pixelColor(x, y);
+                ink += qAbs(c.red() - fg.red()) + qAbs(c.green() - fg.green()) + qAbs(c.blue() - fg.blue()) < 24;
+            }
+        QVERIFY2(ink >= 8, qPrintable(QString::number(ink)));
+        menu.hide();
+    }
+
     void menuBar_data() { addDesigns(); }
     void menuBar()
     {
@@ -457,6 +525,212 @@ private Q_SLOTS:
         QTRY_VERIFY(!banner.findChild<QWidget *>(u"bannerActions"_s)->isVisible());
         banner.setDetail({});
         QVERIFY(!banner.findChild<QWidget *>(u"bannerDetail"_s)->isVisible());
+    }
+
+    // ------------------------------------------------------------------ 오류 패널(Carbon 시안 errors-system)
+
+    void errorPanelPlacements()
+    {
+        fs::ThemeManager::instance().setDesign(fs::Design::PaperFluent);
+        const auto restore = qScopeGuard([] { fs::ThemeManager::instance().setDesign(fs::Design::Standard); });
+
+        // ③ 빈 상태 — 목록 자리: 그림 32, 제목 · 설명 최대 폭 600, 단추 32(종이색 sm), 위 구분선만큼 여백 + 1.
+        ui::ErrorPanel page(ui::ErrorPanel::Page);
+        page.setIcon(ui::ErrorPanel::MissingFolder);
+        page.setTitle(u"없는 폴더를 찾을 수 없습니다"_s);
+        page.setDescription(u"C:\\Projects 안에 이 이름의 폴더가 없습니다."_s);
+        page.setHint(u"이동 · 삭제되었거나 이름이 바뀌었을 수 있습니다."_s);
+        page.setImpact(u"바뀐 파일은 없습니다."_s);
+        auto *parent = page.addAction(u"parent"_s, u"상위 폴더로"_s, ui::ErrorPanel::Primary);
+        auto *back = page.addAction(u"back"_s, u"이전 위치로"_s);
+        auto *retry = page.addAction(u"retry"_s, u"다시 시도"_s, ui::ErrorPanel::Ghost);
+        page.setDetails(u"path-not-found · win32:3"_s, u"오류 코드: win32:3\n대상: C:\\Projects\\없는 폴더"_s);
+        page.resize(900, 600);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        auto *icon = page.findChild<QWidget *>(u"errorIcon"_s);
+        QVERIFY(icon && icon->isVisible());
+        QCOMPARE(icon->size(), QSize(32, 32));
+        QCOMPARE(icon->pos(), QPoint(32, 24 + 1));
+        auto *title = page.findChild<QLabel *>(u"errorTitle"_s);
+        QVERIFY(title->isVisible());
+        QCOMPARE(title->text(), page.title());
+        QVERIFY(title->width() <= 600);
+        // 설명은 원인 + 보충 한 단락(.sec), 보충 줄은 따로 보이지 않는다.
+        auto *description = page.findChild<QLabel *>(u"errorDescription"_s);
+        QVERIFY(description->text().contains(u"이동 · 삭제"_s));
+        QVERIFY(!page.findChild<QLabel *>(u"errorHint"_s)->isVisible());
+        QVERIFY(page.findChild<QWidget *>(u"errorImpactRow"_s)->isVisible());
+        QCOMPARE(parent->height(), 32);
+        QCOMPARE(parent->role(), ui::Button::Primary);
+        QCOMPARE(retry->role(), ui::Button::Subtle);
+        QCOMPARE(parent->objectName(), u"errorAction.parent"_s);
+        // 줄 사이 16 — 그림 · 글 · 영향 · 단추 · 세부 정보.
+        QCOMPARE(title->mapTo(&page, QPoint()).y(), icon->geometry().bottom() + 1 + 16);
+        QVERIFY(parent->mapTo(&page, QPoint()).y() >= page.findChild<QWidget *>(u"errorImpactRow"_s)->geometry().bottom() + 16);
+        auto *toggle = page.findChild<QAbstractButton *>(u"errorDetailsToggle"_s);
+        QVERIFY(toggle->isVisible());
+        QCOMPARE(toggle->mapTo(&page, QPoint()).y(), parent->mapTo(&page, QPoint()).y() + parent->height() + 16);
+        auto *summary = page.findChild<QLabel *>(u"errorSummary"_s);
+        QCOMPARE(summary->text(), u"path-not-found · win32:3"_s);
+        // 왼쪽 맞춤 줄에서도 코드 요약이 다 보인다(줄여 그리지 않음).
+        QVERIFY(summary->isVisible());
+        QVERIFY(summary->width() >= summary->fontMetrics().horizontalAdvance(summary->text()));
+        // 세부 정보는 접혀 있고 복사 단추도 펼쳤을 때만.
+        QVERIFY(!page.findChild<QWidget *>(u"errorDetails"_s)->isVisible());
+        QVERIFY(!page.findChild<QWidget *>(u"errorCopy"_s)->isVisible());
+        // Tab 순서 = 보이는 순서(행동 단추 → 세부 정보).
+        QCOMPARE(parent->nextInFocusChain(), back);
+        QCOMPARE(back->nextInFocusChain(), retry);
+        QCOMPARE(retry->nextInFocusChain(), toggle);
+        // 상황마다 순서를 바꾸면 Tab 순서도 따라간다(다시 시도를 맨 앞으로).
+        page.setActionOrder({u"retry"_s, u"parent"_s});
+        QCOMPARE(page.actions().first(), retry);
+        QCOMPARE(retry->nextInFocusChain(), parent);
+        QCOMPARE(back->nextInFocusChain(), toggle);
+        QTRY_VERIFY(retry->x() < parent->x());
+        QVERIFY(page.focusPrimaryAction());
+        QTRY_COMPARE(QApplication::focusWidget(), parent);
+        QSignalSpy triggered(&page, &ui::ErrorPanel::actionTriggered);
+        QTest::keyClick(parent, Qt::Key_Return);
+        QTest::keyClick(parent, Qt::Key_Tab);
+        QTRY_COMPARE(QApplication::focusWidget(), back);
+        retry->click();
+        QCOMPARE(triggered.count(), 2);
+        QCOMPARE(triggered.at(0).at(0).toString(), u"parent"_s);
+        QCOMPARE(triggered.at(1).at(0).toString(), u"retry"_s);
+
+        // ① 알림 띠 — 왼쪽 선 3 + 16, 위 8 + 구분선 1, 그림 20(위 4), 작은 단추 24, 닫기.
+        ui::ErrorPanel band(ui::ErrorPanel::Inline);
+        band.setTitle(u"깨진 묶음.zip을 열 수 없습니다"_s);
+        band.setDescription(u"압축 파일 구조가 손상되어 안의 목록을 읽지 못했습니다."_s);
+        auto *small = band.addAction(u"retry"_s, u"다시 시도"_s, ui::ErrorPanel::Ghost);
+        band.setDetails(u"archive-unreadable"_s, u"오류 코드: archive-unreadable"_s);
+        band.setClosable(true);
+        band.resize(700, band.sizeHint().height());
+        band.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&band));
+        auto *bandIcon = band.findChild<QWidget *>(u"errorIcon"_s);
+        QCOMPARE(bandIcon->pos(), QPoint(3 + 16, 8 + 1));
+        QCOMPARE(bandIcon->size(), QSize(20, 24));
+        QCOMPARE(small->height(), 24);
+        QCOMPARE(band.findChild<QLabel *>(u"errorTitle"_s)->mapTo(&band, QPoint()).x(), 3 + 16 + 20 + 16);
+        auto *close = band.findChild<QAbstractButton *>(u"errorClose"_s);
+        QVERIFY(close && close->isVisible());
+        QSignalSpy closed(&band, &ui::ErrorPanel::closeRequested);
+        close->click();
+        QCOMPARE(closed.count(), 1);
+        // 넓은 배치(비교 창): 단추 · 세부 정보 줄이 글 오른쪽, 글 아래로 내려가지 않는다.
+        band.setActionsAtEnd(true);
+        band.setEdgeLines(Qt::BottomEdge);
+        band.resize(1200, band.sizeHint().height());
+        QTRY_VERIFY(small->mapTo(&band, QPoint()).x() > band.findChild<QLabel *>(u"errorTitle"_s)->mapTo(&band, QPoint()).x() + 100);
+        QCOMPARE(bandIcon->pos(), QPoint(3 + 16, 8));
+
+        // ④ 대화상자 본문 — 제목 · 그림 · 단추 줄은 대화상자가 맡고, 세부 정보는 테두리 상자(머리 줄 32 + 복사).
+        ui::ErrorPanel dialog(ui::ErrorPanel::Dialog);
+        dialog.setTitle(u"main.cpp를 복사하지 못했습니다"_s);
+        dialog.setDescription(u"대상 드라이브 Q:를 찾을 수 없습니다."_s);
+        dialog.setHint(u"드라이브가 분리되었거나 경로를 잘못 입력했을 수 있습니다."_s);
+        dialog.addField(u"원본"_s, u"C:\\Projects\\main.cpp"_s);
+        dialog.addField(u"대상"_s, u"Q:\\없는 드라이브\\대상"_s);
+        dialog.addAction(u"retry"_s, u"다시 시도"_s);
+        dialog.setDetails(u"target-missing · win32:3"_s, u"오류 코드: win32:3"_s);
+        dialog.resize(608, dialog.sizeHint().height());
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        QVERIFY(!dialog.findChild<QLabel *>(u"errorTitle"_s)->isVisible());
+        QVERIFY(!dialog.findChild<QWidget *>(u"errorIcon"_s)->isVisible());
+        QVERIFY(!dialog.findChild<QWidget *>(u"errorActions"_s)->isVisible());
+        QVERIFY(dialog.findChild<QLabel *>(u"errorHint"_s)->isVisible());
+        QVERIFY(dialog.findChild<QWidget *>(u"errorFields"_s)->isVisible());
+        auto *box = dialog.findChild<QWidget *>(u"errorDetails"_s);
+        QVERIFY(box->isVisible());
+        QCOMPARE(box->width(), dialog.width());
+        QCOMPARE(box->height(), 32);
+        QVERIFY(dialog.findChild<QWidget *>(u"errorCopy"_s)->isVisible());
+        QVERIFY(box->isAncestorOf(dialog.findChild<QWidget *>(u"errorDetailsToggle"_s)));
+    }
+
+    void errorPanelDetailsFoldAndCopy()
+    {
+        ui::ErrorPanel page(ui::ErrorPanel::Page);
+        page.setTitle(u"손상된 보고서.pdf를 열지 못했습니다"_s);
+        page.addAction(u"reload"_s, u"다시 열기"_s, ui::ErrorPanel::Primary);
+        page.setDetails(u"document-decode-invalid-xref · pdf"_s, u"오류 코드: document-decode-invalid-xref\n대상: C:\\문서\\손상된 보고서.pdf"_s);
+        page.resize(800, 500);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        auto *toggle = page.findChild<QAbstractButton *>(u"errorDetailsToggle"_s);
+        auto *details = page.findChild<QWidget *>(u"errorDetails"_s);
+        auto *copy = page.findChild<QAbstractButton *>(u"errorCopy"_s);
+        QVERIFY(!details->isVisible());
+        QCOMPARE(toggle->text(), u"세부 정보 ▸"_s);
+        QCOMPARE(toggle->accessibleName(), u"세부 정보"_s);
+        QSignalSpy toggled(&page, &ui::ErrorPanel::detailsToggled);
+        // 키보드: 포커스를 받고 Space 로 펼친다.
+        toggle->setFocus(Qt::TabFocusReason);
+        QTRY_COMPARE(QApplication::focusWidget(), toggle);
+        QTest::keyClick(toggle, Qt::Key_Space);
+        QTRY_VERIFY(details->isVisible());
+        QVERIFY(page.isDetailsExpanded());
+        QCOMPARE(toggled.count(), 1);
+        QCOMPARE(toggled.at(0).at(0).toBool(), true);
+        QCOMPARE(toggle->text(), u"세부 정보 ▾"_s);
+        QVERIFY(copy->isVisible());
+        auto *body = page.findChild<QLabel *>(u"errorDetailText"_s);
+        QVERIFY(body->text().contains(u"document-decode-invalid-xref"_s));
+        QVERIFY(body->textInteractionFlags().testFlag(Qt::TextSelectableByKeyboard));
+        // 복사: 요약 줄이 본문에 없으면 맨 위에 더해 한 번에.
+        QSignalSpy copied(&page, &ui::ErrorPanel::detailsCopied);
+        copy->click();
+        QCOMPARE(copied.count(), 1);
+        const QString clip = QGuiApplication::clipboard()->text();
+        QVERIFY(clip.startsWith(u"document-decode-invalid-xref · pdf\n"_s));
+        QVERIFY(clip.contains(u"손상된 보고서.pdf"_s));
+        QCOMPARE(copied.at(0).at(0).toString(), clip);
+        // 다시 접기.
+        QTest::keyClick(toggle, Qt::Key_Space);
+        QTRY_VERIFY(!details->isVisible());
+        QVERIFY(!copy->isVisible());
+        QCOMPARE(toggled.count(), 2);
+        // 긴 경로: 보이는 설명 · 제목만 구분자 뒤에 줄 바꿈 자리(U+200B), 원문 · 접근성 · 세부 정보 · 복사는 그대로.
+        const QString longPath = u"C:\\Users\\someone\\AppData\\Local\\Temp\\claude\\scratchpad\\fixture"_s;
+        page.setTitle(u"%1\\없는 폴더를 찾을 수 없습니다"_s.arg(longPath));
+        page.setDescription(u"%1 안에 이 이름의 폴더가 없습니다."_s.arg(longPath));
+        auto *shown = page.findChild<QLabel *>(u"errorDescription"_s);
+        QVERIFY(shown->text().contains(u"\\\u200BUsers\\\u200B"_s));
+        QCOMPARE(shown->text().count(QChar(0x200B)), longPath.count(u'\\'));
+        QVERIFY(page.findChild<QLabel *>(u"errorTitle"_s)->text().contains(QChar(0x200B)));
+        QVERIFY(!page.description().contains(QChar(0x200B)));
+        QVERIFY(!page.title().contains(QChar(0x200B)));
+        QVERIFY(!page.accessibleName().contains(QChar(0x200B)));
+        QVERIFY(!page.accessibleDescription().contains(QChar(0x200B)));
+        QVERIFY(!body->text().contains(QChar(0x200B)));
+        page.copyDetails();
+        QVERIFY(!QGuiApplication::clipboard()->text().contains(QChar(0x200B)));
+        // 좁은 폭에서도 앞 조각(C:)만 남기고 통째로 내려가지 않는다 — 첫 줄이 경로 안쪽까지 이어진다.
+        page.resize(420, 500);
+        QTRY_VERIFY(shown->width() <= 420);
+        QVERIFY(shown->height() > shown->fontMetrics().height());
+        {
+            QTextLayout layout(shown->text(), shown->font());
+            QTextOption option;
+            option.setWrapMode(QTextOption::WordWrap);
+            layout.setTextOption(option);
+            layout.beginLayout();
+            QTextLine first = layout.createLine();
+            first.setLineWidth(shown->contentsRect().width());
+            const int firstLength = first.textLength();
+            layout.endLayout();
+            QVERIFY2(firstLength > 10, qPrintable(QString::number(firstLength)));
+        }
+        // 세부 정보가 없으면 줄을 숨기고, 단추를 지우면 단추 줄도 숨긴다.
+        page.setDetails({}, {});
+        QTRY_VERIFY(!page.findChild<QWidget *>(u"errorDetailRow"_s)->isVisible());
+        page.clearActions();
+        QTRY_VERIFY(!page.findChild<QWidget *>(u"errorActions"_s)->isVisible());
+        QVERIFY(!page.focusPrimaryAction());
     }
 
     // ------------------------------------------------------------------ 두 줄 선택 카드

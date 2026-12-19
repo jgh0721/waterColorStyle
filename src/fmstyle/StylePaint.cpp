@@ -198,7 +198,8 @@ BadgeColors badgeColors(Tone tone, const ThemeColors &tc)
 void paintBadge(QPainter *p, const QRectF &rect, Tone tone, const ThemeColors &tc)
 {
     const BadgeColors c = badgeColors(tone, tc);
-    fillShape(p, rect, squareCorners(tc) ? 0.0 : 8.0, c.background, c.border);
+    // 종이색 머리 배지는 32 × 32 · 모서리 6(Carbon 시안 .dicon), 다른 디자인은 40 × 40 · 8
+    fillShape(p, rect, squareCorners(tc) ? 0.0 : tc.isPaperFluent() ? 6.0 : 8.0, c.background, c.border);
 }
 
 void paintBannerFrame(QPainter *p, const QRectF &rect, Tone tone, const ThemeColors &tc)
