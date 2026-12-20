@@ -5,6 +5,7 @@
 
 #include "fmwidgets/Glyph.h"
 
+#include <QIcon>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QStringList>
@@ -173,7 +174,9 @@ private:
     FileKind m_kind = DocKind;
 };
 
-/// 파일 요약 목록(02 §4.2 삭제) — 행 28 · 안쪽 좌우 12 · 간격 8: [파일 아이콘][이름 · 말줄임][크기 --fg2 오른쪽].
+/// 파일 요약 목록(02 §4.2 삭제) — 행 28 · 안쪽 여백 없음 · 간격 8: [아이콘 24][이름 · 말줄임][크기 --fg2 오른쪽].
+/// 대화상자 본문의 다른 줄과 왼쪽 끝 · 글꼴을 맞춘다(Carbon 시안 .db .row g8). 아이콘은 파일 목록처럼 행 높이 − 4이고,
+/// Item::icon(셸 아이콘)이 있으면 그것을, 없으면 종류 그림을 그린다.
 /// maxVisibleRows를 넘으면 마지막 행을 "… 외 N개"(--fg3)로.
 class FileSummaryList : public QWidget
 {
@@ -188,6 +191,7 @@ public:
         ChoiceCard::FileKind kind = ChoiceCard::DocKind;
         bool isDir = false;
         bool readOnly = false; // "읽기 전용" 태그
+        QIcon icon;            // 셸 아이콘(파일 목록과 같은 그림). 비면 kind · isDir 그림
     };
 
     explicit FileSummaryList(QWidget *parent = nullptr);

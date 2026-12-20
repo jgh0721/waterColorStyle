@@ -3135,7 +3135,9 @@ int FmStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const Q
     case PM_ListViewIconSize:
         return 16;
     case PM_ToolBarItemSpacing:
-        return 2;
+        // 막대 속성으로 바꿀 수 있다. QToolBarLayout 은 스타일이 바뀔 때마다 이 값을 다시 읽으므로
+        // 레이아웃에 직접 setSpacing 하면 테마 전환 뒤 2 로 돌아간다.
+        return intProp(w, props::kToolBarItemSpacing, 2);
     case PM_ToolBarSeparatorExtent:
         return 13;
     case PM_ToolBarFrameWidth:

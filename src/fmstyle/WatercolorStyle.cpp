@@ -2733,7 +2733,7 @@ int WatercolorStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
     case PM_ListViewIconSize:
         return 16;
     case PM_ToolBarItemSpacing:
-        return 1;
+        return intProp(w, props::kToolBarItemSpacing, 1);  // FmStyle 과 같은 막대 속성
     case PM_ToolBarSeparatorExtent:
         return 8;
     case PM_ToolBarFrameWidth:

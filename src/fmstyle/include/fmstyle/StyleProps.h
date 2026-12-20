@@ -38,6 +38,7 @@ inline constexpr char kMenuItemHeight[] = "fmMenuItemHeight"; // int — 메뉴 
 inline constexpr char kPanelTabs[] = "fmPanelTabs";        // bool — 파일 패널 탭 막대(시안3: 비활성 탭도 채운 탭 · 탭 사이 2 · 위치 종류 아이콘)
 inline constexpr char kDockTab[] = "fmDockTab";            // bool — fmdock 영역 탭(DockTab). 종이색 비활성 탭은 --tabq 채움(시안 9b · 9c .dtab)
 inline constexpr char kMenuBarItemSpacing[] = "fmMenuBarItemSpacing";  // int — 종이색 메뉴 막대 항목 사이(기본 0, HC 메뉴 · 도구 줄 .mrow 8)
+inline constexpr char kToolBarItemSpacing[] = "fmToolBarItemSpacing";  // int — QToolBar 항목 사이(기본 2). 단추 · 콤보 · 체크 상자를 섞은 줄은 8(시안 .tool gap)
 } // namespace props
 
 /// Link: 바탕 · 테두리 없는 글자 단추(강조 글자색) — 진행 창 '간단히 보기'.

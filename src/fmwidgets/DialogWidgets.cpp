@@ -537,9 +537,16 @@ int FileSummaryList::visibleRows() const
     return std::min<int>(int(m_items.size()), m_maxRows);
 }
 
+namespace {
+// 행 28(글자가 커지면 글자 높이 + 8) · 아이콘 24(행 − 4, 파일 목록의 ListIconSize 규칙) · 아이콘과 이름 사이 8.
+int summaryRowHeight(const QWidget *w) { return std::max(28, w->fontMetrics().height() + 8); }
+constexpr int kSummaryIcon = 24;
+constexpr int kSummaryGap = 8;
+} // namespace
+
 QSize FileSummaryList::sizeHint() const
 {
-    return QSize(320, std::max(1, visibleRows()) * 28);
+    return QSize(320, std::max(1, visibleRows()) * summaryRowHeight(this));
 }
 
 QSize FileSummaryList::minimumSizeHint() const
@@ -551,20 +558,28 @@ void FileSummaryList::paintEvent(QPaintEvent *)
 {
     const fm::style::ThemeColors &tc = fm::style::themeColorsFor(this);
     QPainter p(this);
-    const QFont name = fm::style::pixelFont(font(), 13);
-    const QFont size = fm::style::withTabularNumbers(fm::style::pixelFont(font(), 12));
+    // 이름 · 크기는 대화상자 본문과 같은 글꼴(예전 13 · 12 px 고정은 본문 15 px 옆에서 작아 보였다).
+    const QFont name = font();
+    const QFont size = fm::style::withTabularNumbers(font());
     const int rows = visibleRows();
+    const int rowHeight = summaryRowHeight(this);
     const bool overflow = m_items.size() > m_maxRows;
+    const int left = kSummaryIcon + kSummaryGap;
     for (int i = 0; i < rows; ++i) {
-        const QRect row(12, i * 28, width() - 24, 28);
+        // 안쪽 여백 없이 본문 왼쪽 끝에서 시작한다(예전 좌우 12는 위 · 아래 줄과 어긋났다).
+        const QRect row(0, i * rowHeight, width(), rowHeight);
         if (overflow && i == rows - 1) {
             p.setFont(name);
             p.setPen(tc[Token::Fg3]);
-            p.drawText(row, Qt::AlignLeft | Qt::AlignVCenter, tr("… 외 %1개").arg(m_items.size() - (rows - 1)));
+            p.drawText(row.adjusted(left, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, tr("… 외 %1개").arg(m_items.size() - (rows - 1)));
             break;
         }
         const Item &item = m_items.at(i);
-        paintFileIcon(&p, QRectF(row.left(), row.center().y() + 0.5 - 8, 16, 16), item.kind, item.isDir, tc);
+        const QRect iconRect(row.left(), row.top() + (row.height() - kSummaryIcon) / 2, kSummaryIcon, kSummaryIcon);
+        if (!item.icon.isNull())
+            item.icon.paint(&p, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
+        else
+            paintFileIcon(&p, iconRect, item.kind, item.isDir, tc);
         p.setFont(size);
         const int sizeWidth = QFontMetrics(size).horizontalAdvance(item.size);
         p.setPen(tc[Token::Fg2]);
@@ -578,7 +593,6 @@ void FileSummaryList::paintEvent(QPaintEvent *)
         }
         p.setFont(name);
         p.setPen(tc[Token::Fg]);
-        const int left = row.left() + 16 + 8;
         p.drawText(QRect(left, row.top(), nameRight - left, row.height()), Qt::AlignLeft | Qt::AlignVCenter,
                    QFontMetrics(name).elidedText(item.name, Qt::ElideMiddle, nameRight - left));
     }
