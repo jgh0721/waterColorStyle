@@ -621,7 +621,7 @@ void DockManager::onFocusChanged(QWidget *, QWidget *now)
         dock = detail::dockOf(dock->parentWidget());
     if (DockWidget *expanded = expandedAutoHideDockWidget(); expanded && dock != expanded) {
         // 펼친 창 밖으로 포커스가 가면 접는다(같은 창 안일 때만 — 대화상자는 그대로)
-        if (now->window() == window())
+        if (now->window() == window() && !expanded->keepsAutoHideOpen(now))
             collapseAutoHide();
     }
     if (dock && dock->hasFeature(DockWidget::Focusable))
@@ -1107,7 +1107,7 @@ bool DockManager::eventFilter(QObject *watched, QEvent *event)
         && !QApplication::activePopupWidget()) {
         const bool inside = (flyout && (w == flyout || flyout->isAncestorOf(w)))
                          || (tab && (w == tab || tab->isAncestorOf(w)));
-        if (!inside && w->window() == window())
+        if (!inside && w->window() == window() && !expanded->keepsAutoHideOpen(w))
             collapseAutoHide();
     } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape && w
                && flyout && flyout->isAncestorOf(w)) {

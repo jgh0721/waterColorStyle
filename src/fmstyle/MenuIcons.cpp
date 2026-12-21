@@ -87,6 +87,7 @@ constexpr Entry kIcons[] = {
     {"back", R"svg(<path d="M13.5 8h-11M6.5 4l-4 4 4 4"/>)svg"},
     {"forward", R"svg(<path d="M2.5 8h11M9.5 4l4 4-4 4"/>)svg"},
     {"findindex", R"svg(<circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4.5 4.5"/><path d="M4.5 5.5h4M4.5 7.5h4"/>)svg"},
+    {"searchwindow", R"svg(<path d="M2 3.5h12v9H2zM2 6h12M8.5 8a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2zM9.7 10.2l1.6 1.6"/>)svg"},
     {"findrange", R"svg(<circle cx="8" cy="7" r="3.5"/><path d="M10.5 9.5L13 12"/><path d="M3 2.5H1.5v11H3M13 2.5h1.5v11H13"/>)svg"},
     {"path", R"svg(<path d="M1.5 5.5h13v5h-13z"/><path d="M4.5 7l1 1-1 1M8.5 7l1 1-1 1"/>)svg"},
     {"parent", R"svg(<path d="M1.5 4.5v8h13v-7h-7l-1.5-1.5h-4.5z"/><path d="M8 11V7.5M6.3 9.2L8 7.5l1.7 1.7"/>)svg"},

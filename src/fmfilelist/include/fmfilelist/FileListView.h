@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "fmfilelist/ListAppearance.h"
 #include "fmfilelist/ListColumns.h"
@@ -10,6 +10,7 @@
 
 class QAbstractItemModel;
 class QTimer;
+class QAbstractItemDelegate;
 
 namespace fm::filelist {
 
@@ -39,6 +40,13 @@ public:
 
     /// FileRoles 규약 모델. QSortFilterProxyModel이면 머리글 클릭으로 정렬한다.
     void setModel(QAbstractItemModel *model);
+
+    /// 모델을 붙이기 전에 선택한다. 외부 머리글, 한 레코드 높이의 셀(두 줄 포함),
+    /// 원본 인덱스와 셀 전체 그리기. 대리자는 호출자가 소유한다.
+    void setFlatDelegate(QAbstractItemDelegate *delegate);
+    int rowPitch() const;
+    int scrollOffset() const;
+    QWidget *cellViewport() const;
     QAbstractItemModel *model() const;
 
     /// 열 배치(기본: 파일 목록 열). 설정의 미리보기는 다른 모델(그룹 · 열 세트)과 배치를 준다.
@@ -97,6 +105,8 @@ Q_SIGNALS:
     void sortChanged(int column, Qt::SortOrder order);
     /// 표시가 바뀌었다(상태 줄 갱신용).
     void marksChanged();
+    /// flat 모드에서만, 양 끝 포함. 빈 목록이면 (-1, -1).
+    void visibleRowsChanged(int first, int last);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

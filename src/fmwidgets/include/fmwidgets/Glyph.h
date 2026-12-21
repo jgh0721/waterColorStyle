@@ -16,11 +16,12 @@ enum Glyph {
     Check, Info, Warning, File, Folder, FolderOutline, PlusSmall, ChevronDown, ChevronUp, Undo, ReturnArrow,
     Close, Back, Forward, ArrowUp, Refresh, Move, MultiRename, Search, Drive, ChevronRight, ViewOneLine,
     ViewTwoLine, ViewThumbnails, Lock, LockKeyhole, Network,
-    Tag, Save, Convert, Numbering, Audio, Image, Video, SortAscending, SortDescending, CheckCircle
+    Tag, Save, Convert, Numbering, Audio, Image, Video, SortAscending, SortDescending, CheckCircle,
+    Star, StarAdd, Funnel, Eye
 };
 Q_ENUM_NS(Glyph)
 
-static_assert(int(CheckCircle) + 1 == int(fm::style::Glyph::Count), "fm::ui::glyph::Glyph must mirror fm::style::Glyph");
+static_assert(int(Eye) + 1 == int(fm::style::Glyph::Count), "fm::ui::glyph::Glyph must mirror fm::style::Glyph");
 
 inline fm::style::Glyph toStyle(Glyph g) { return static_cast<fm::style::Glyph>(g); }
 

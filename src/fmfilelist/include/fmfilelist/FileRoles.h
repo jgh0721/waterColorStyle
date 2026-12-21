@@ -53,6 +53,9 @@ enum Role {
     SectionHeaderRole,            // bool — 섬네일 보기의 구획 머리글 행. 타일 대신 보기 폭 전체의 제목 줄을 그린다
     SectionCollapsedRole,         // bool — 구획 머리글이 접혔는지(머리글 행에서만 의미가 있다)
     SecondaryTextRole,            // QString — 타일 이름 아래 보조 글자(예: 평면 보기의 상대 폴더 칩)
+    ShellIcon24Role,               // QIcon — 1줄
+    ShellIcon48Role,              // QIcon — 2줄
+    SecondLineRole,               // QString — 첫 칸의 둘째 줄
 };
 
 /// 종류 — 아이콘 모양과 종류 띠 색(--k-*)을 정한다.

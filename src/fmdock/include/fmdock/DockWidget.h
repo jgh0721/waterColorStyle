@@ -69,6 +69,14 @@ public:
 
     QString title() const;
     void setTitle(const QString &title);
+    /// 지정한 위젯과 그 자식에서 클릭하거나 포커스를 받아도 이 도크의 펼침은 유지한다.
+    void setAutoHideKeepOpenWidget(QWidget *widget) { m_keepOpen = widget; }
+    bool keepsAutoHideOpen(QWidget *widget) const
+    {
+        return m_keepOpen && (widget == m_keepOpen || m_keepOpen->isAncestorOf(widget));
+    }
+    void setSideTabBadge(const QString &text);
+    QString sideTabBadge() const { return m_sideTabBadge; }
     QIcon icon() const { return m_icon; }
     void setIcon(const QIcon &icon);
 
@@ -129,6 +137,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void titleChanged(const QString &title);
+    void sideTabBadgeChanged();
     void iconChanged();
     void featuresChanged(fm::dock::DockWidget::Features features);
     void modifiedChanged(bool modified);
@@ -158,6 +167,8 @@ private:
 
     QVBoxLayout *m_layout = nullptr;
     QPointer<QWidget> m_content;
+    QPointer<QWidget> m_keepOpen;
+    QString m_sideTabBadge;
     QPointer<QScrollArea> m_scrollArea;
     QIcon m_icon;
     Features m_features = DefaultFeatures;

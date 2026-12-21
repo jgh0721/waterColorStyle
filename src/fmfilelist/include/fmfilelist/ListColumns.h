@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // 목록 열 배치 — 1줄에서 보일 열과 폭, 2줄(밴드)에서 놓일 줄(BandSpec: 아이콘 = 두 줄 걸침 40, 이름 = 행 0 전체,
 // 나머지 = 행 1). 기본 배치는 파일 목록 열(FileRoles)이고, 설정의 미리보기(그룹 · 열 세트)는 다른 모델과 배치를 쓴다.
@@ -26,6 +26,8 @@ struct ListColumn
     TwoLine twoLine = TwoLine::Row1;
     bool mono = false;           // 고정폭 12 px(속성)
     bool tabular = false;        // 숫자 폭 고정(크기 · 날짜)
+
+    bool sortable = true;
 
     int widthFor(bool twoLineLayout) const noexcept { return twoLineLayout && twoLineWidth >= 0 ? twoLineWidth : width; }
     bool operator==(const ListColumn &) const = default;

@@ -81,6 +81,14 @@ QString DockWidget::title() const
     return windowTitle();
 }
 
+void DockWidget::setSideTabBadge(const QString &text)
+{
+    if (m_sideTabBadge == text)
+        return;
+    m_sideTabBadge = text;
+    Q_EMIT sideTabBadgeChanged();
+}
+
 void DockWidget::setTitle(const QString &title)
 {
     setWindowTitle(title);

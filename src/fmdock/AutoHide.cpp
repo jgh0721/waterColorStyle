@@ -56,6 +56,7 @@ SideTab::SideTab(DockWidget *dock, SideBar *bar)
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::NoFocus);
     setFont(tabFontOf(bar));
+    connect(dock, &DockWidget::sideTabBadgeChanged, this, &SideTab::updateState);
     connect(&fs::ThemeManager::instance(), &fs::ThemeManager::fontsChanged, this, [this] { setFont(tabFontOf(this)); updateGeometry(); });
     m_hoverTimer.setSingleShot(true);
     m_hoverTimer.setInterval(300);
@@ -81,7 +82,8 @@ void SideTab::updateState()
     if (!m_dock)
         return;
     setToolTip(m_dock->title());
-    setAccessibleName(m_dock->title());
+    setAccessibleName(m_dock->sideTabBadge().isEmpty() ? m_dock->title()
+                      : m_dock->title() + u' ' + m_dock->sideTabBadge());
     setVisible(!m_dock->isClosed());
     updateGeometry();
     update();
@@ -131,6 +133,12 @@ QSize SideTab::sizeHint() const
         else
             size.setHeight(std::min(size.height(), capped));
     }
+    if (m_dock && !m_dock->sideTabBadge().isEmpty()) {
+        if (m_bar->isVertical())
+            size.rheight() += 24;
+        else
+            size.rwidth() += 24;
+    }
     return size;
 }
 
@@ -162,6 +170,23 @@ void SideTab::paintEvent(QPaintEvent *)
     QStyleOptionTab opt;
     initStyleOption(&opt);
     style()->drawControl(QStyle::CE_TabBarTabShape, &opt, &p, this);
+    if (m_dock && !m_dock->sideTabBadge().isEmpty()) {
+        const bool vertical = m_bar->isVertical();
+        opt.rect.adjust(0, 0, vertical ? 0 : -24, vertical ? -24 : 0);
+        const QRect badge(vertical ? (width() - 16) / 2 : width() - 24, vertical ? height() - 29 : (height() - 16) / 2, 16, 16);
+        const auto &colors = colorsOf(this);
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(colors[fs::Token::Accent]);
+        p.drawEllipse(badge);
+        auto label = font();
+        label.setPixelSize(m_dock->sideTabBadge().size() > 1 ? 10 : 12);
+        p.setFont(label);
+        p.setPen(colors[fs::Token::OnAccent]);
+        p.drawText(badge, Qt::AlignCenter, m_dock->sideTabBadge());
+        p.restore();
+    }
     style()->drawControl(QStyle::CE_TabBarTabLabel, &opt, &p, this);
 }
 

@@ -20,6 +20,8 @@
 #include <QEvent>
 #include <QKeyEvent>
 #include <QPainter>
+#include <QPointer>
+#include <QScrollBar>
 #include <QSortFilterProxyModel>
 #include <QStyledItemDelegate>
 #include <QTimer>
@@ -131,9 +133,12 @@ public:
     FileListView *q;
     Qtitan::Grid *grid = nullptr;
     Qtitan::GridBandedTableView *view = nullptr;
-    QAbstractItemModel *model = nullptr;
+    QPointer<QAbstractItemModel> model;
     std::unique_ptr<FileRecordPainter> recordPainter;
     FileCellDelegate *delegate = nullptr;
+    QPointer<QAbstractItemDelegate> flat;
+    void notifyRange();
+    void placeFlatColumns();
     QTimer *autoTimer = nullptr;
     ViewMode mode = ViewMode::Auto;
     bool twoLine = false;
@@ -151,6 +156,8 @@ public:
 
 void FileRecordPainter::paintBackground(QPainter &p, const Record &record, QWidget *)
 {
+    if (m_d->flat)
+        return;
     ListAppearance a;
     const RecordState s = m_d->stateFor(record.index, record.state & QStyle::State_HasFocus, &a);
     const fm::style::ThemeColors &tc = m_d->colors();
@@ -160,6 +167,8 @@ void FileRecordPainter::paintBackground(QPainter &p, const Record &record, QWidg
 
 void FileRecordPainter::paintOverlay(QPainter &p, const Record &record, QWidget *)
 {
+    if (m_d->flat)
+        return;
     ListAppearance a;
     const RecordState s = m_d->stateFor(record.index, record.state & QStyle::State_HasFocus, &a);
     if (!s.cursor)
@@ -172,6 +181,10 @@ void FileCellDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, co
     // DelegateAdapter는 내부 대리 모델 인덱스를 넘긴다. 원래 모델 인덱스는 QueryIndexRole로 얻는다.
     const QModelIndex source = index.data(Qtitan::QueryIndexRole).value<QModelIndex>();
     const QModelIndex idx = source.isValid() ? source : index;
+    if (m_d->flat) {
+        m_d->flat->paint(p, option, idx);
+        return;
+    }
     const int column = idx.column();
     const ListColumn *spec = m_d->layout.find(column);
     if (!spec || spec->role == ListColumn::Role::Filler)
@@ -380,6 +393,11 @@ bool FileListViewPrivate::ensureColumns()
     }
     view->beginUpdate();
     view->setModel(model);
+    if (flat) {
+        view->removeColumns();
+        for (const ListColumn &spec : std::as_const(layout.columns))
+            view->addColumn(spec.modelColumn, spec.caption);
+    }
     view->endUpdate();
     setupColumns();
     columnsReady = true;
@@ -404,7 +422,7 @@ void FileListViewPrivate::setupColumns()
         col->editorRepository()->setEditable(false);
         // Qtitan 정렬은 모델 순서를 그대로 둔다 — 실제 정렬은 FileSortProxy가 한다.
         col->dataBinding()->setSortRole(Qt::ItemDataRole(NoSortRole));
-        col->setSortEnabled(spec && (spec->role == ListColumn::Role::Name || spec->role == ListColumn::Role::Meta
+        col->setSortEnabled(spec && spec->sortable && (spec->role == ListColumn::Role::Name || spec->role == ListColumn::Role::Meta
                                     || spec->role == ListColumn::Role::Extension));
         col->setMenuButtonVisible(false);
         col->setHidingEnabled(false);
@@ -413,6 +431,43 @@ void FileListViewPrivate::setupColumns()
             col->setVisible(false);
     }
     view->endUpdate();
+}
+
+void FileListViewPrivate::notifyRange()
+{
+    if (!flat || !model || !geometry.pitch)
+        return;
+    const int n = model->rowCount();
+    const int offset = q->scrollOffset();
+    const int height = grid->viewport()->height();
+    if (!n || height <= 0)
+        Q_EMIT q->visibleRowsChanged(-1, -1);
+    else
+        Q_EMIT q->visibleRowsChanged(offset / geometry.pitch, std::min(n - 1, (offset + height - 1) / geometry.pitch));
+}
+
+void FileListViewPrivate::placeFlatColumns()
+{
+    int total = 0;
+    for (const ListColumn &spec : std::as_const(layout.columns)) {
+        auto *col = column(spec.modelColumn);
+        if (!col)
+            continue;
+        col->setBandIndex(0);
+        col->setRowIndex(0);
+        col->setRowSpan(1);
+        const int width = std::max(1, spec.width);
+        if (spec.oneLine)
+            total += width;
+        col->setMinWidth(1);
+        col->setMaxWidth(width);
+        col->setWidth(width);
+        col->setMinWidth(width);
+        col->setVisible(spec.oneLine);
+        col->setSortEnabled(spec.sortable);
+    }
+    if (auto *band = view->getBand(0))
+        band->setWidth(total);
 }
 
 void FileListViewPrivate::applyLayout()
@@ -426,6 +481,16 @@ void FileListViewPrivate::applyLayout()
 
     view->beginUpdate();
     view->removeBands();
+    if (flat) {
+        view->addBand(QString());
+        placeFlatColumns();
+        view->options().setCellHeight(g.pitch);
+        view->endUpdate();
+        grid->viewport()->update();
+        applying = false;
+        notifyRange();
+        return;
+    }
     Qtitan::GridTableBand *iconBand = view->addBand(QString());
     Qtitan::GridTableBand *fileBand = view->addBand(u"파일"_s);
     iconBand->setVisible(g.twoLine);
@@ -607,11 +672,39 @@ FileListView::FileListView(QWidget *parent)
     d->applyTheme();
 }
 
+void FileListView::setFlatDelegate(QAbstractItemDelegate *delegate)
+{
+    if (!delegate || d->model || d->flat)
+        return;
+    d->flat = delegate;
+    d->view->beginUpdate();
+    d->view->tableOptions().setColumnsHeader(false);
+    d->view->tableOptions().setColumnAutoWidth(false);
+    auto &o = d->view->options();
+    o.setAutoCreateColumns(false);
+    o.setBorderStyled(false);
+    o.setBorderWidth(0);
+    o.setScrollRowStyle(Qtitan::ScrollByPixel);
+    o.setScrollBarsTransparent(true);
+    o.setFastScrollEffect(false);
+    d->view->endUpdate();
+    auto *bar = d->view->verticalScrollBar();
+    connect(bar, &QScrollBar::valueChanged, this, [this] { d->notifyRange(); });
+    connect(bar, &QScrollBar::rangeChanged, this, [this] { d->notifyRange(); });
+}
+
+int FileListView::rowPitch() const { return d->geometry.pitch; }
+int FileListView::scrollOffset() const { return d->view->verticalScrollBar()->value(); }
+QWidget *FileListView::cellViewport() const { return d->grid->viewport(); }
+
 FileListView::~FileListView()
 {
     // Qtitan 뷰가 레코드 그리기 객체를 쓰지 않게 먼저 뗀다.
-    if (d->view)
+    if (d->view) {
+        if (d->flat)
+            disconnect(d->view->verticalScrollBar(), nullptr, this, nullptr);
         d->view->setRecordPainter(nullptr);
+    }
 }
 
 void FileListView::setModel(QAbstractItemModel *model)
@@ -627,7 +720,7 @@ void FileListView::setModel(QAbstractItemModel *model)
     d->view->endUpdate();
     d->applyLayout();
     if (model) {
-        auto changed = [this] { d->scheduleAuto(); };
+        auto changed = [this] { d->scheduleAuto(); d->notifyRange(); };
         connect(model, &QAbstractItemModel::modelReset, this, [this] {
             if (!d->columnsReady || d->view->getColumnCount() < d->layout.requiredColumns()) {
                 d->columnsReady = false;
@@ -664,6 +757,13 @@ void FileListView::setColumnLayout(const ListColumnLayout &layout)
     if (d->layout == layout)
         return;
     d->layout = layout;
+    if (d->flat && d->columnsReady && d->view->getColumnCount() == layout.columns.size()
+        && std::all_of(layout.columns.cbegin(), layout.columns.cend(), [this](const auto &c) { return d->column(c.modelColumn); })) {
+        d->view->beginUpdate();
+        d->placeFlatColumns();
+        d->view->endUpdate();
+        return;
+    }
     d->columnsReady = false;
     if (d->model) {
         d->setupColumns();
@@ -847,7 +947,7 @@ QSize FileListView::minimumSizeHint() const
 
 bool FileListView::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == d->grid) {
+    if (watched == d->grid && !d->flat) {
         switch (event->type()) {
         case QEvent::FocusIn:
         case QEvent::MouseButtonPress:
@@ -914,6 +1014,7 @@ void FileListView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     d->scheduleAuto();
+    d->notifyRange();
 }
 
 void FileListView::changeEvent(QEvent *event)
@@ -975,6 +1076,10 @@ FileListView::FileListView(QWidget *parent)
 }
 
 FileListView::~FileListView() = default;
+void FileListView::setFlatDelegate(QAbstractItemDelegate *) {}
+int FileListView::rowPitch() const { return 0; }
+int FileListView::scrollOffset() const { return 0; }
+QWidget *FileListView::cellViewport() const { return nullptr; }
 
 void FileListView::setModel(QAbstractItemModel *model)
 {
