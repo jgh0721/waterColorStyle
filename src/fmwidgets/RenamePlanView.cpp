@@ -18,6 +18,12 @@ namespace {
 
 using State = RenamePlanRow::State;
 
+QRect centeredCheckRect(QStyle *style, const QStyleOptionViewItem &item)
+{
+    const auto size = style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &item, item.widget).size();
+    return QStyle::alignedRect(item.direction, Qt::AlignCenter, size, item.rect);
+}
+
 bool dimmed(const RenamePlanRow &row)
 {
     return row.state == State::Excluded || row.state == State::Skipped;
@@ -321,13 +327,33 @@ bool RenamePlanModel::setData(const QModelIndex &index, const QVariant &value, i
     return false;
 }
 
+bool RenamePlanDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
+                                     const QModelIndex &index)
+{
+    if (index.column() != RenamePlanModel::Include || (event->type() != QEvent::MouseButtonPress
+        && event->type() != QEvent::MouseButtonRelease && event->type() != QEvent::MouseButtonDblClick))
+        return QStyledItemDelegate::editorEvent(event, model, option, index);
+
+    const auto *mouse = static_cast<QMouseEvent *>(event);
+    if (mouse->button() != Qt::LeftButton || !(option.state & QStyle::State_Enabled))
+        return false;
+    QStyleOptionViewItem item(option);
+    initStyleOption(&item, index);
+    auto *style = item.widget ? item.widget->style() : QApplication::style();
+    if (!centeredCheckRect(style, item).contains(mouse->position().toPoint()))
+        return false;
+    return event->type() != QEvent::MouseButtonRelease
+        || model->setData(index, item.checkState == Qt::Checked ? Qt::Unchecked : Qt::Checked, Qt::CheckStateRole);
+}
+
 void RenamePlanDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
     const auto *model = qobject_cast<const RenamePlanModel *>(index.model());
     const bool colored = model
         && (index.column() == RenamePlanModel::Proposed || (index.column() == RenamePlanModel::Original && model->isPaired()));
     const auto *row = model ? model->rowAt(index.row()) : nullptr;
-    if (!colored || !row) {
+    const bool check = model && index.column() == RenamePlanModel::Include;
+    if ((!colored && !check) || !row) {
         QStyledItemDelegate::paint(painter, option, index);
         return;
     }
@@ -336,6 +362,16 @@ void RenamePlanDelegate::paint(QPainter *painter, const QStyleOptionViewItem &op
     item.text.clear();
     const QWidget *widget = item.widget;
     QStyle *style = widget ? widget->style() : QApplication::style();
+    if (check) {
+        const auto rect = centeredCheckRect(style, item);
+        item.features &= ~QStyleOptionViewItem::HasCheckIndicator;
+        style->drawControl(QStyle::CE_ItemViewItem, &item, painter, widget);
+        item.rect = rect;
+        item.state &= ~QStyle::State_HasFocus;
+        item.state |= item.checkState == Qt::Checked ? QStyle::State_On : QStyle::State_Off;
+        style->drawPrimitive(QStyle::PE_IndicatorItemViewItemCheck, &item, painter, widget);
+        return;
+    }
     style->drawControl(QStyle::CE_ItemViewItem, &item, painter, widget);
     const QRect rect = style->subElementRect(QStyle::SE_ItemViewItemText, &item, widget).adjusted(3, 0, -3, 0);
     const bool selected = item.state & QStyle::State_Selected;
