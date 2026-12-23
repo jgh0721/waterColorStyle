@@ -17,6 +17,8 @@ qt_add_library(fmwidgets STATIC
     include/fmwidgets/RenameComparisonView.h
     include/fmwidgets/RenameParts.h
     RenameParts.cpp
+    include/fmwidgets/MarkBar.h
+    MarkBar.cpp
     include/fmwidgets/MaskEdit.h
     MaskEdit.cpp
     include/fmwidgets/RenamePlanView.h

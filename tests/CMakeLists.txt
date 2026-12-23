@@ -137,3 +137,10 @@ target_link_libraries(tst_registrywidgets PRIVATE Fm::widgets Qt6::Test)
 fm_set_compile_options(tst_registrywidgets)
 add_test(NAME tst_registrywidgets COMMAND tst_registrywidgets)
 set_tests_properties(tst_registrywidgets PROPERTIES ENVIRONMENT "${_testEnv}")
+
+# 색 표시 목록 막대 — 칩 클릭 · × · Delete · 모두 지우기 · Tab 이동 · 좁은 너비의 +N 메뉴 · 번호 색 견본
+qt_add_executable(tst_markbar tst_markbar.cpp)
+target_link_libraries(tst_markbar PRIVATE Fm::widgets Qt6::Test)
+fm_set_compile_options(tst_markbar)
+add_test(NAME tst_markbar COMMAND tst_markbar)
+set_tests_properties(tst_markbar PROPERTIES ENVIRONMENT "${_testEnv}")

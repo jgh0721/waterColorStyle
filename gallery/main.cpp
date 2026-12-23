@@ -24,6 +24,7 @@
 #include <fmwidgets/ProgressRing.h>
 #include <fmwidgets/ToolTip.h>
 #include <fmwidgets/KeyChip.h>
+#include <fmwidgets/MarkBar.h>
 #include <fmwidgets/Label.h>
 #include <fmwidgets/ProgressBar.h>
 #include <fmwidgets/SegmentedControl.h>
@@ -863,6 +864,14 @@ QWidget *dialogPartsSection(const fs::ThemeColors &tc)
         tags->addWidget(new fm::ui::KeyChip(k));
     tags->addStretch(1);
     v->addLayout(tags);
+
+    // 색 표시 목록 막대 — 창을 좁히면 남는 칩이 +N 메뉴로 들어간다
+    auto *marks = new fm::ui::MarkBar;
+    marks->setItems({{u"worker-1"_s, 1284, 1, QColor(0xE8, 0xB1, 0x00)},
+                     {u"timeout"_s, 37, 2, QColor(0x2F, 0xA8, 0x4F)},
+                     {u"offset=4096"_s, 9, 3, QColor(0x1E, 0x96, 0xE8)},
+                     {u"재시도"_s, -1, 4, QColor(0xE5, 0x48, 0x4D)}});
+    v->addWidget(marks);
 
     // 대화상자 밀도의 입력(32) · 오류 입력 · 세그먼트 크기 · 진행 막대 두께
     auto *dense = new QWidget;
