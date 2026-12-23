@@ -19,6 +19,8 @@ qt_add_library(fmwidgets STATIC
     RenameParts.cpp
     include/fmwidgets/InputIndicator.h
     InputIndicator.cpp
+    include/fmwidgets/InputPopup.h
+    InputPopup.cpp
     include/fmwidgets/MarkBar.h
     MarkBar.cpp
     include/fmwidgets/MaskEdit.h

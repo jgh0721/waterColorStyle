@@ -338,7 +338,8 @@ InputIndicator::Caret InputIndicator::caret() const
             Width = Rich->cursorWidth();
         }
         Result.rect.setWidth(Width);
-        Result.shown = input_->hasFocus() && !QApplication::activePopupWidget();
+        const auto* Popup = QApplication::activePopupWidget();
+        Result.shown = input_->hasFocus() && (!Popup || Popup == input_->window());
         Result.lit = static_cast<const QWidgetTextControlPrivate*>(QObjectPrivate::get(Control))->cursorOn;
     }
     return Result;
