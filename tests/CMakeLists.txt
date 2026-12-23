@@ -144,3 +144,12 @@ target_link_libraries(tst_markbar PRIVATE Fm::widgets Qt6::Test)
 fm_set_compile_options(tst_markbar)
 add_test(NAME tst_markbar COMMAND tst_markbar)
 set_tests_properties(tst_markbar PROPERTIES ENVIRONMENT "${_testEnv}")
+
+# 입력 표시 — 색 캐럿 픽셀 · 깜박임 · 대상 칸 · 조합 모양 · 배지 자리
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_package(Qt6 REQUIRED COMPONENTS CorePrivate GuiPrivate WidgetsPrivate)
+qt_add_executable(tst_inputindicator tst_inputindicator.cpp)
+target_link_libraries(tst_inputindicator PRIVATE Fm::widgets Qt6::Test Qt6::WidgetsPrivate)
+fm_set_compile_options(tst_inputindicator)
+add_test(NAME tst_inputindicator COMMAND tst_inputindicator)
+set_tests_properties(tst_inputindicator PROPERTIES ENVIRONMENT "${_testEnv}")

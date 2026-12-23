@@ -17,6 +17,8 @@ qt_add_library(fmwidgets STATIC
     include/fmwidgets/RenameComparisonView.h
     include/fmwidgets/RenameParts.h
     RenameParts.cpp
+    include/fmwidgets/InputIndicator.h
+    InputIndicator.cpp
     include/fmwidgets/MarkBar.h
     MarkBar.cpp
     include/fmwidgets/MaskEdit.h
@@ -109,6 +111,18 @@ target_include_directories(fmwidgets
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
+
+# InputIndicator는 입력 칸의 캐럿 자리와 깜박임을 비공개 헤더에서 읽는다.
+# 가져온 대상을 링크하면 정적 라이브러리를 쓰는 모든 디렉터리에서도 그 대상을 찾아야 하므로 헤더 경로만 가져온다.
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_package(Qt6 REQUIRED COMPONENTS CorePrivate GuiPrivate WidgetsPrivate)
+foreach(_module IN ITEMS Core Gui Widgets)
+    target_include_directories(fmwidgets SYSTEM PRIVATE
+        $<TARGET_PROPERTY:Qt6::${_module}Private,INTERFACE_INCLUDE_DIRECTORIES>)
+endforeach()
+if(WIN32)
+    target_link_libraries(fmwidgets PRIVATE imm32)
+endif()
 
 # 공개 헤더가 fmstyle 헤더(Glyphs.h 등)를 쓰므로 Fm::style을 공개로 링크한다.
 target_link_libraries(fmwidgets
