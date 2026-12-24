@@ -2,6 +2,8 @@
 
 #include <QLabel>
 
+#include <optional>
+
 namespace fm::ui {
 
 /// 목업의 글자 역할(필드 라벨 · 도움말 · 통계 값 등)을 글꼴 · 색으로 적용하는 QLabel.
@@ -57,6 +59,9 @@ public:
     Qt::TextElideMode elideMode() const noexcept { return m_elide; }
     void setElideMode(Qt::TextElideMode mode);
 
+    /// 역할의 기본 줄바꿈 대신 쓴다. 테마 · 글꼴 · 부모가 바뀌어 역할을 다시 적용해도 남는다.
+    void setWordWrap(bool on);
+
     QSize minimumSizeHint() const override;
 
 protected:
@@ -72,6 +77,7 @@ private:
     bool m_tnum = false;
     Qt::TextElideMode m_elide = Qt::ElideNone;
     bool m_applying = false;
+    std::optional<bool> m_wrap;
 };
 
 } // namespace fm::ui

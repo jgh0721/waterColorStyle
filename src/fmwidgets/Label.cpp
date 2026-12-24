@@ -104,9 +104,16 @@ void Label::setElideMode(Qt::TextElideMode mode)
         return;
     m_elide = mode;
     if (mode != Qt::ElideNone)
-        setWordWrap(false);
+        QLabel::setWordWrap(false);
     updateGeometry();
     update();
+}
+
+void Label::setWordWrap(bool on)
+{
+    m_wrap = on;
+    if (m_elide == Qt::ElideNone)
+        QLabel::setWordWrap(on);
 }
 
 void Label::apply()
@@ -120,7 +127,7 @@ void Label::apply()
         f = fs::withTabularNumbers(f);
     setFont(f);
     if (m_elide == Qt::ElideNone)
-        setWordWrap(spec.wrap);
+        QLabel::setWordWrap(m_wrap.value_or(spec.wrap));
 
     const fs::ThemeColors &tc = fs::themeColorsFor(this);
     QColor color = tc[spec.color];
