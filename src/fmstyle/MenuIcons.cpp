@@ -107,6 +107,7 @@ constexpr Entry kIcons[] = {
     {"tagedit", R"svg(<path d="M1.5 2.5v4.5l5.5 5.5 4.5-4.5-5.5-5.5z"/><circle cx="4.5" cy="5" r="1"/><path d="M10 14.5l.5-2 3.5-3.5 1 1-3.5 3.5z"/>)svg"},
     {"twopanel", R"svg(<rect x="1.5" y="3.5" width="13" height="9"/><path d="M8 3.5v9"/>)svg"},
     {"chain", R"svg(<path d="M6.5 9.5l3-3"/><path d="M7 4.5l1.5-1.5a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.5 1.5a2.5 2.5 0 0 1-3.5-3.5L5.5 8"/>)svg"},
+    {"globe", R"svg(<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 1.8 2.8 3.8 2.8 6S10 12.2 8 14C6 12.2 5.2 10.2 5.2 8S6 3.800 8 2z"/>)svg"},
     {"disc", R"svg(<circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="8" r="2"/>)svg"},
     {"organize", R"svg(<path d="M1.5 4.5v8h13v-7h-7l-1.5-1.5h-4.5z"/><path d="M4.5 8h7M4.5 10.5h4"/>)svg"},
     {"image", R"svg(<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><circle cx="5.5" cy="6" r="1.5"/><path d="M1.5 11.5l4-3.5 3 2.5 2.5-2 3.5 3"/>)svg"},

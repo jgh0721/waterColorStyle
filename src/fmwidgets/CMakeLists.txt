@@ -31,6 +31,8 @@ qt_add_library(fmwidgets STATIC
     RenameSteps.cpp
     include/fmwidgets/TokenPalette.h
     TokenPalette.cpp
+    include/fmwidgets/TokenField.h
+    TokenField.cpp
     include/fmwidgets/OffsetSpinBox.h
     OffsetSpinBox.cpp
     include/fmwidgets/Banner.h
